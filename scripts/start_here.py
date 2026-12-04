@@ -25,9 +25,9 @@ __Contents__
 - **Target Spec:** Declare the SLACS J0008-0004 reduction, dial by dial.
 - **The Output Contract:** The four FITS products plus `reduction.json` that every reduction emits.
 - **Run The Reduction:** One function call: acquire, align, drizzle, noise, PSF, package.
-- **Provenance Walk:** Read the diagnostics out of the returned record — weight uniformity, the correlated-noise factor, star counts.
+- **Provenance Walk:** Read the diagnostics out of the returned record — weight uniformity, the measured noise scale, star counts.
 - **Plotting The Products:** Inspect the data, noise map and PSF with matplotlib.
-- **The SLACS Quality Bar:** Validate the reduction against the legacy SLACS dataset — including the documented ~6% flux offset and the ~30%-higher-by-design noise.
+- **The SLACS Quality Bar:** Validate the reduction against the legacy SLACS dataset — including the documented ~6% flux offset and noise a few per cent above legacy.
 - **Load Into PyAutoLens:** The seam between reduction and modeling: `al.Imaging.from_fits`.
 - **Where To Go Next:** One-paragraph routing to every instrument folder in the workspace.
 - **Wrap Up:** Summary and good places to checkout next.
@@ -53,9 +53,11 @@ the noise map is the per-pixel RMS of *independent* Gaussian noise. Image combin
 assumption: drizzling (Fruchter & Hook 2002, PASP 114, 144,
 https://ui.adsabs.harvard.edu/abs/2002PASP..114..144F) shares each input pixel among neighbouring
 output pixels, so the per-pixel RMS underestimates the true uncertainty of any larger-scale
-structure. The canonical treatment is the scalar correlation factor of Casertano et al. (2000,
-AJ 120, 2747), which **PyAutoReduce** applies to every resampled noise map and records in the
-provenance. Get this wrong and every posterior width in your lens model is miscalibrated — the
+structure. The canonical description is the scalar correlation factor R of Casertano et al.
+(2000, AJ 120, 2747). For HST, **PyAutoReduce** goes one step further and *measures* the noise
+level on the mosaic's own blank sky, scaling the weight-map noise to match the scatter of 5 x 5
+pixel sums (`TargetSpec.noise_calibration="empirical"`, the default), and records the
+measurement in the provenance. Get this wrong and every posterior width in your lens model is miscalibrated — the
 SL2S survey went as far as avoiding resampling entirely to keep its noise uncorrelated (Gavazzi
 et al. 2012, https://arxiv.org/abs/1202.3852), the cleanest precedent for how seriously the
 lensing literature takes this. The guide `scripts/guides/noise_maps.py` develops the full story.
@@ -162,7 +164,8 @@ what `al.Imaging.from_fits` consumes:
 
 - `data.fits` — the science cutout, drizzled to the modeling pixel scale, WCS and units intact
   in the header (electrons/second for HST).
-- `noise_map.fits` — the matching per-pixel RMS map, correlated-noise corrected. Pixels the
+- `noise_map.fits` — the matching per-pixel RMS map, calibrated to the blank-sky noise on
+  5 x 5 pixel scales so that it accounts for drizzle correlation. Pixels the
   pipeline masked carry an effectively infinite noise value (1e8) with the data zeroed, so no
   separate mask file is needed downstream.
 - `psf.fits` — a compact (21x21) unit-normalised PSF for fit convolution.
@@ -218,23 +221,29 @@ https://hst-docs.stsci.edu/drizzpac) tells you whether the chosen `final_pixfrac
 with the dither pattern — values above ~0.2 mean the drops are too small for the dithers and the
 coverage is speckled.
 
-The correlated-noise factor R is the Casertano et al. (2000) correction applied to the noise
-map — for the SLACS dials (pixfrac 0.8 at native scale) it is ~1.36, meaning drizzle correlation
-inflates the effective per-pixel noise by 36%.
+The drizzle block also records the Casertano et al. (2000) correlated-noise factor R, which
+for the SLACS dials (pixfrac 0.8 at native scale) is ~1.36. It is a reference value: the default
+HST noise map does not multiply by it.
 """
 print(json.dumps(record["drizzle"]["weight_uniformity"], indent=2))
 
-print(f"Correlated-noise factor R: {record['drizzle']['correlated_noise_factor']:.4f}")
+print(f"Casertano R (reference): {record['drizzle']['correlated_noise_factor']:.4f}")
 
 """
-The noise block records the recipe used — for HST, the per-pixel RMS is constructed from the
-science and weight mosaics as R * sqrt(max(sci, 0)/exptime + 1/wht), the background-plus-Poisson
-recipe of Bayer et al. (https://arxiv.org/abs/1803.05952, section 3.1) — plus the empirical
-blank-sky RMS of the mosaic, which closes the loop: the constructed noise floor should match the
-sky the mosaic actually shows.
+The noise block records the recipe used. For HST the per-pixel RMS is constructed from the
+science and weight mosaics as sqrt(k^2/wht + max(sci, 0)/exptime), the background-plus-Poisson
+recipe of Bayer et al. (https://arxiv.org/abs/1803.05952, section 3.1) with one change: the
+background term is scaled by k (`background_scale`), measured on the mosaic's blank sky so that
+the map matches `sigma_5`, the scatter of 5 x 5 pixel sums divided by 5. On ACS F814W SLACS
+mosaics k is about 1.1 to 1.17. The `blank_sky` sub-block holds the measurement, which is how you
+check the noise map against the sky the mosaic actually shows.
 """
-print(f"Noise recipe: {record['noise']['recipe']}")
-print(f"Empirical background RMS: {record['noise']['empirical_background_rms']:.3e} e-/s")
+noise_block = record["noise"]
+blank_sky = noise_block["blank_sky"]
+print(f"Noise recipe: {noise_block['recipe']}")
+print(f"Mode: {noise_block['mode']}, background_scale k = {noise_block['background_scale']:.3f}")
+print(f"Blank-sky sigma_5: {blank_sky['sigma_5']:.3e} e-/s over {blank_sky['n_blocks']} blocks")
+print(f"sigma_5 / pixel RMS: {blank_sky['sigma_5_over_pixel_rms']:.3f}")
 
 """
 The PSF block records how the PSF was built: the method (the default is a photutils effective PSF
@@ -314,9 +323,11 @@ Two honest numbers come out of that comparison, both documented rather than hidd
   known, accepted offset between the modern CTE-corrected `_flc` + AstroDrizzle chain and the
   legacy reduction, recorded in the design docs rather than tuned away.
 
-- **Noise ~30% above legacy, by design.** The legacy SLACS noise maps do not carry the Casertano
-  correlated-noise factor; ours do (R ~ 1.36 at the SLACS dials). The new noise maps are
-  *supposed* to be higher — they are the honest ones (see `scripts/guides/noise_maps.py`).
+- **Noise a few per cent above legacy.** On three SLACS lenses the calibrated noise maps sat
+  2 to 5% above the legacy ones in a 0.5" to 3" annulus around the lens. (Reductions made before
+  the blank-sky calibration multiplied the weight-map noise by R and ran ~30% above legacy; that
+  double-counted the correlation the weight map already carries. See
+  `scripts/guides/noise_maps.py`.)
 
 The comparison machinery is public: `autoreduce.validation.registered_ratios` registers a new
 data/noise pair onto a reference pair at sub-pixel precision and reports median bright-pixel
@@ -328,7 +339,8 @@ from autoreduce.validation import registered_ratios  # noqa: E402  (used when yo
 print(
     "Parity idiom (needs a reference dataset):\n"
     "  registered_ratios(new_data, new_noise, ref_data, ref_noise)\n"
-    "  -> data_ratio_median ~0.94-0.96 and noise_ratio_median ~1.3 vs legacy SLACS is expected."
+    "  -> data_ratio_median ~0.94-0.96 vs legacy SLACS is expected, and noise a few per cent\n"
+    "     above legacy (1.02-1.05 measured in a 0.5-3 arcsec annulus)."
 )
 
 """
@@ -416,7 +428,8 @@ instrument handbook and literature, and (where the instrument supports them) `ps
   service provides.
 
 - `scripts/guides/` — the cross-instrument deep dives: `output_contract.py` (the products in
-  depth), `noise_maps.py` (recipes, the Casertano factor, closure checks — mostly offline) and
+  depth), `noise_maps.py` (recipes, the Casertano factor, the blank-sky calibration, closure checks;
+  mostly offline) and
   `target_spec.py` (every dial; fully offline).
 
 __Wrap Up__
@@ -432,7 +445,7 @@ script you can lose.
 The following locations of the workspace are good places to checkout next:
 
 - `scripts/guides/output_contract.py`: the five output products in depth, on the dataset this script just produced.
-- `scripts/guides/noise_maps.py`: the noise story — recipes per instrument, the Casertano factor, closure diagnostics.
+- `scripts/guides/noise_maps.py`: the noise story: recipes per instrument, the Casertano factor, the blank-sky calibration and closure checks.
 - `scripts/guides/target_spec.py`: every `TargetSpec` dial, spec YAML round-trips, validation guard rails (runs offline).
 - `scripts/hst_acs/step_by_step.py`: what each pipeline stage actually did to the exposures reduced above.
 - `autolens_workspace/scripts/imaging/start_here.py`: model the dataset this script produced.

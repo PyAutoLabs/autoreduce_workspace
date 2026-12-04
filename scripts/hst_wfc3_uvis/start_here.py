@@ -130,12 +130,13 @@ factor R = 1.5.
 
 One honest caveat: Bayer et al. do not use the scalar R at all — they propagate the
 correlation exactly, by drizzling *blank-sky noise realizations* through the same pipeline and
-measuring the result. **PyAutoReduce** applies the scalar R to the per-pixel RMS instead: a
-single number that inflates the noise map so its diagonal is correct on average, at the cost
-of ignoring the off-diagonal structure. It is the standard DrizzlePac-handbook treatment
-(Section 3.4), it is recorded in `reduction.json` on every run, and the comparison below
-accounts for it explicitly — but if your science lives in the noise power spectrum, know the
-difference between the two approaches.
+measuring the result. **PyAutoReduce** takes a simpler route that is measured rather than
+predicted: it scales the weight-map noise by a single number k, measured on the mosaic's own
+blank sky so that the noise map matches the scatter of 5 x 5 pixel sums
+(`TargetSpec.noise_calibration="empirical"`, the default). The Casertano R is recorded in
+`reduction.json` as a reference, not applied. Like R, k fixes the noise level on average and
+ignores the off-diagonal structure, so if your science lives in the noise power spectrum, know
+the difference between the two approaches.
 
 __Target Spec__
 
@@ -189,13 +190,15 @@ reading on every reduction:
 - `drizzle.weight_uniformity`: the STScI rule-of-thumb statistic RMS/median of the drizzle
   weight map. Values above ~0.2 mean the pixfrac is too small for the dither pattern
   (coverage speckle or holes) — with pixfrac 1.0 this should pass comfortably.
-- `noise.correlated_noise_factor`: the Casertano R applied to the noise map — 1.5 for these
-  dials (native scale, pixfrac 1.0).
+- `noise.background_scale`: k, the blank-sky noise scale applied to the weight-map noise, and
+  `noise.casertano_r_reference`: the Casertano R for these dials (1.5 at native scale, pixfrac
+  1.0), recorded for reference.
 - `psf`: the PSF method, the number of stars used, and which drizzle pass the stars came from.
 """
 print(f"n_exposures         : {record['acquire']['n_exposures']}")
 print(f"weight_uniformity   : {record['drizzle']['weight_uniformity']}")
-print(f"correlated_noise_R  : {record['noise']['correlated_noise_factor']}")
+print(f"background_scale k  : {record['noise']['background_scale']}")
+print(f"casertano_r_ref     : {record['noise']['casertano_r_reference']}")
 print(f"psf                 : {json.dumps(record['psf'], indent=2)}")
 
 """
@@ -206,13 +209,16 @@ sigma_sky ~ 0.002 e-/s in this reduction. **PyAutoReduce** measures its own sigm
 RMS from the mosaic and records it as `noise.empirical_background_rms` — the two should agree,
 since they describe the same pixels through the same dials.
 
-The second check reads the noise *map*: in blank sky, the per-pixel noise recipe
-sigma = R * sqrt(N/W + 1/W) reduces to approximately R * sigma_sky, so the noise map's faint
-floor (its 5th percentile) divided by R * sigma_sky should be close to 1. If that ratio drifts
-from unity, the noise map and the measured sky disagree — the exact failure mode that would
-corrupt a surface-brightness-anomaly measurement, caught here in one line. (Remember the R
-accounting from `__Drizzle Dials__`: our sky RMS is measured *before* R is applied, while the
-noise map carries R — the ratio below divides it back out.)
+The second check reads the noise *map*. In blank sky the recipe sqrt(k^2/W + max(N,0)/t)
+reduces to about k/sqrt(W), which is calibrated to `sigma_5`, the scatter of 5 x 5 pixel sums
+divided by 5 (recorded in `noise.blank_sky`). The per-pixel sky RMS sits below `sigma_5`,
+because the drizzle correlates neighbouring pixels. So the noise map's faint floor (its 5th
+percentile) divided by `sigma_5` should be close to 1. If that ratio drifts from unity, the
+noise map and the measured sky disagree, the exact failure mode that would corrupt a
+surface-brightness-anomaly measurement.
+k was validated on ACS/WFC F814W mosaics only; this is a WFC3 reduction, so read the
+`noise.blank_sky` block (number of blocks, `sigma_5`, adjacent-pixel correlation) before trusting
+the calibration on your own data.
 """
 from astropy.io import fits
 
@@ -220,16 +226,14 @@ BAYER_SIGMA_SKY = 0.002  # e-/s, published for the F390W reduction (arXiv:1803.0
 
 noise = fits.getdata(out_dir / "noise_map.fits").astype(float)
 
-r_factor = record["noise"]["correlated_noise_factor"]
 sky_rms = record["noise"]["empirical_background_rms"]
+sigma_5 = record["noise"]["blank_sky"]["sigma_5"]
 
 print(f"empirical sky RMS          : {sky_rms:.5f} e-/s")
 print(f"published Bayer sigma_sky  : {BAYER_SIGMA_SKY:.5f} e-/s")
 print(f"sky RMS / published        : {sky_rms / BAYER_SIGMA_SKY:.3f}")
-print(
-    f"noise floor / (R * sky RMS): "
-    f"{float(np.nanpercentile(noise, 5)) / (r_factor * sky_rms):.3f}"
-)
+print(f"blank-sky sigma_5          : {sigma_5:.5f} e-/s")
+print(f"noise floor / sigma_5      : {float(np.nanpercentile(noise, 5)) / sigma_5:.3f}")
 
 """
 __Plots__

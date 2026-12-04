@@ -9,7 +9,7 @@ which telescope the data came from. Read them after `scripts/start_here.py`, in 
   offline on the output of `scripts/start_here.py` (clean-exits with a message if that hasn't
   run yet).
 - `noise_maps.py` — the noise story: the per-domain recipes, the Casertano correlated-noise
-  factor across pixfrac values, blank-sky closure diagnostics, and why chi-squared needs honest
-  uncorrelated noise. Mostly runs offline; the real-data closure section is guarded.
+  factor across pixfrac values, the blank-sky noise calibration (`noise_calibration`, k and
+  `sigma_5`), closure diagnostics, and why chi-squared needs honest uncorrelated noise. Mostly runs offline; the real-data closure section is guarded.
 - `target_spec.py` — every `TargetSpec` dial annotated, spec-YAML round-trips,
   `dataclasses.replace` variants, and the validation guard rails. Runs fully offline.

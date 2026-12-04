@@ -13,8 +13,8 @@ each stage leaves behind in `reduction.json` and the `work/` directory.
 three honest ways: (a) explaining what happens, with links to the STScI documentation and the
 papers behind each choice; (b) reading the evidence out of the provenance record and work
 directory after the run; and (c) demonstrating the public helper functions (`query_exposures`,
-`casertano_r`, `noise_map_from`, `weight_uniformity`, `registered_ratios`, ...) standalone on the
-run's own products, so you can see the machinery with your own hands.
+`measure_background_scale`, `noise_map_from`, `weight_uniformity`, `registered_ratios`, ...)
+standalone on the run's own products, so you can see the machinery with your own hands.
 
 Expect the same runtime as `start_here.py` on a cold cache (~10-30 minutes); if you ran that
 script first, the cache is warm and this one takes a few minutes.
@@ -33,7 +33,7 @@ __Contents__
 - **The Drizzle Stage:** Every AstroDrizzle keyword the pipeline set, one by one.
 - **Sky Subtraction:** What `skymethod='globalmin+match'` does and why it suits lens fields.
 - **Cosmic-Ray Flagging:** The median-combine flow, and the flux-loss caveat.
-- **Noise Construction By Hand:** `casertano_r` + `noise_map_from` standalone on the mosaic.
+- **Noise Construction By Hand:** `measure_background_scale` + `noise_map_from` standalone on the mosaic.
 - **The PSF Stage:** A summary, deferring to `psf.py` for the full story.
 - **Packaging And The Strict Cutout:** Cutout2D strict mode, bad-pixel policy, uniformity.
 - **Parity:** `registered_ratios` against a reference reduction, when one exists.
@@ -56,7 +56,12 @@ from autoreduce import TargetSpec, reduce_target, instruments
 from autoreduce.acquire.cache import ExposureCache
 from autoreduce.acquire.mast import query_exposures
 from autoreduce.drizzle.diagnostics import weight_uniformity, WEIGHT_UNIFORMITY_LIMIT
-from autoreduce.noise.rms import casertano_r, noise_map_from, empirical_background_rms
+from autoreduce.noise.rms import (
+    casertano_r,
+    empirical_background_rms,
+    measure_background_scale,
+    noise_map_from,
+)
 
 """
 __Paths__
@@ -345,19 +350,26 @@ and the IVM weight map — persist in `work/` after the run. So rather than just
 rebuild the noise-map ourselves with the same public functions the pipeline uses, and check we
 get the shipped product.
 
-The recipe (Bayer et al., https://arxiv.org/abs/1803.05952, section 3.1):
+The recipe (Bayer et al., https://arxiv.org/abs/1803.05952, section 3.1, with a measured
+background scale k):
 
-    sigma_i = R * sqrt( max(N_i, 0) / t_exp  +  1 / W_i )
+    sigma_i = sqrt( k^2 / W_i  +  max(N_i, 0) / t_exp )
 
 - `1/W_i`: the IVM weight map is an inverse *background* variance per STScI semantics
-  (DrizzlePac Handbook section 3.4) — read noise, dark and sky in one term.
+  (DrizzlePac Handbook section 3.4): read noise, dark and sky in one term.
 - `max(N_i, 0)/t_exp`: the source Poisson term from the cps image and total exposure time,
   floored at zero.
-- `R`: the Casertano et al. 2000 (AJ 120, 2747) correlated-noise factor. Drizzling shares each
-  input pixel among neighbouring output pixels, so adjacent output pixels carry correlated
-  noise; the per-pixel RMS then underestimates the noise a chi^2 (which assumes independent
-  pixels) actually experiences. R is the scalar correction, a function of pixfrac p and scale
-  ratio s only.
+- `k`: drizzling shares each input pixel among neighbouring output pixels, so adjacent output
+  pixels carry correlated noise and the per-pixel RMS understates the noise a chi^2 (which
+  assumes independent pixels) actually sees. The default `noise_calibration="empirical"`
+  measures k on the mosaic's own blank sky, so that `k/sqrt(W)` equals `sigma_5`, the scatter
+  of 5 x 5 pixel sums divided by 5. `measure_background_scale` is the public function that does
+  it.
+
+The Casertano et al. 2000 (AJ 120, 2747) factor R, a function of pixfrac p and scale ratio s
+only, describes the same correlation analytically. The old recipe multiplied the whole map by
+R, but the IVM weight already carries most of the correlation, so those maps ran about 23%
+above the measured noise. R is still computed and recorded as a reference.
 """
 mosaic_stem = f"{SPEC.name}_{SPEC.filter_name}".lower()
 sci_path = sorted(work_dir.glob(f"{mosaic_stem}*_sci.fits"))[0]
@@ -368,23 +380,37 @@ wht = fits.getdata(wht_path).astype(float)
 header = fits.getheader(sci_path)
 exptime = float(header.get("EXPTIME", header.get("TEXPTIME")))
 
+from astropy.wcs import WCS
+
+target_xy = WCS(header).world_to_pixel_values(SPEC.ra, SPEC.dec)
+
+blank_sky = measure_background_scale(
+    sci=sci,  # The cps science mosaic.
+    wht=wht,  # The IVM weight map.
+    target_xy=(float(target_xy[0]), float(target_xy[1])),  # Lens position, excluded.
+    pixel_scale=SPEC.final_scale,  # For the 6 arcsec exclusion radius.
+)
+k = blank_sky["background_scale"]
+
+noise_by_hand = noise_map_from(
+    sci=sci,
+    wht=wht,
+    exptime=exptime,  # Total exposure time, for the Poisson term.
+    background_scale=k,  # The measured blank-sky scale.
+)
+
 R = casertano_r(
     pixfrac=SPEC.final_pixfrac,  # 0.8 — the drizzle drop size.
     scale_ratio=adapter.scale_ratio(SPEC.final_scale),  # 1.0 — output scale / native scale.
 )
 
-noise_by_hand = noise_map_from(
-    sci=sci,  # The cps science mosaic.
-    wht=wht,  # The IVM weight map.
-    exptime=exptime,  # Total exposure time, for the Poisson term.
-    correlated_noise_factor=R,  # The Casertano correction.
-)
-
 print("\n--- noise construction by hand ---")
 print(f"mosaic            : {sci_path.name}")
 print(f"total exposure    : {exptime:.0f} s")
-print(f"R (p={SPEC.final_pixfrac}, s=1) : {R:.3f}")
-print(f"pipeline recorded R           : {record['drizzle']['correlated_noise_factor']:.3f}")
+print(f"k by hand ({blank_sky['n_blocks']} blank-sky blocks) : {k:.3f}")
+print(f"pipeline recorded k                   : {record['noise']['background_scale']:.3f}")
+print(f"Casertano R (p={SPEC.final_pixfrac}, s=1), reference : {R:.3f}")
+print(f"pipeline recorded R                   : {record['noise']['casertano_r_reference']:.3f}")
 
 """
 To compare against the shipped `noise_map.fits` we cut the same 281x281 stamp out of our
@@ -392,11 +418,10 @@ hand-built full-mosaic map — using the same strict `Cutout2D` the packaging st
 strict mode below).
 """
 from astropy.nddata import Cutout2D
-from astropy.wcs import WCS
 
 cutout = Cutout2D(
     data=noise_by_hand,
-    position=WCS(header).world_to_pixel_values(SPEC.ra, SPEC.dec),
+    position=target_xy,
     size=SPEC.cutout_shape,
     mode="strict",  # Raises if the stamp leaves the mosaic — never pads silently.
 )
@@ -410,13 +435,16 @@ ratio = np.median(cutout.data[comparable] / shipped_noise[comparable])
 print(f"hand-built / shipped noise (median): {ratio:.4f}")
 
 sky_rms = empirical_background_rms(sci)
-print(f"empirical blank-sky RMS of the mosaic : {sky_rms:.5f} e-/s")
-print(f"pipeline recorded                     : {record['noise']['empirical_background_rms']:.5f} e-/s")
+print(f"empirical blank-sky pixel RMS of the mosaic : {sky_rms:.5f} e-/s")
+print(f"blank-sky sigma_5                           : {blank_sky['sigma_5']:.5f} e-/s")
+print(f"sigma_5 / pixel RMS (blank-sky blocks)      : {blank_sky['sigma_5_over_pixel_rms']:.3f}")
 
 """
-The ratio should be 1.0000 to numerical precision — the shipped map *is* this construction. The
-empirical blank-sky RMS is the validation closure the pipeline records with every run: the
-sigma-clipped RMS of the mosaic background, which the noise-map's background term must track.
+The ratio should be 1.0000 to numerical precision: the shipped map *is* this construction. The
+last three lines are the blank-sky closure. The pixel RMS understates the noise of the
+correlated mosaic; `sigma_5` is the level the background term of the noise map is calibrated
+to, and the ratio between them (about 1.4 at the SLACS settings) shows how correlated the
+drizzle left the noise.
 
 __The PSF Stage__
 
@@ -490,8 +518,8 @@ __Parity__
 The pipeline's acceptance method is parity: register a new reduction onto a reference
 sub-pixel-accurately and compare bright-pixel data and noise ratios. The public helper
 `registered_ratios` implements it — the same statistics behind the SLACS validation numbers
-(data ratio ~0.96 against the legacy SLACS dataset; noise ~30% above the legacy maps *by
-design*, because the legacy maps do not carry the correlated-noise correction R and ours do).
+(data ratio ~0.96 against the legacy SLACS dataset; noise a few per cent above the legacy
+maps, 1.02 to 1.05 in a 0.5" to 3" annulus, with the default blank-sky noise calibration).
 
 Parity needs a reference. If you have run `dials.py` (which writes a second reduction of this
 target at different drizzle dials), we compare against it; otherwise this section skips —

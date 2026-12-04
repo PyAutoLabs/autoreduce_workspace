@@ -79,6 +79,10 @@ spec = TargetSpec(
     final_kernel="square",          # Drizzle kernel; published practice varies, so it is a dial.
     cr_method="driz_cr",            # Cosmic rays: "driz_cr" (STScI stack rejection, default) or
                                     # "deepcr" (per-frame CNN masks; HST ACS/UVIS only, opt-in).
+    # Noise (HST AstroDrizzle path):
+    noise_calibration="empirical",  # "empirical" (default): weight-map noise scaled by k, measured
+                                    # on blank sky to match 5x5 block-sum noise; "ivm" (k = 1);
+                                    # "ivm_times_r" (old R x IVM recipe). See guides/noise_maps.py.
     # PSF:
     psf_shape=(21, 21),             # Compact convolution kernel; must be odd.
     psf_full_shape=(61, 61),        # Extended wings product; must be odd.
@@ -215,6 +219,8 @@ attempts = [
      dict(name="bad", ra=0.0, dec=0.0, psf_shape=(20, 20))),
     ("unknown cr_method",
      dict(name="bad", ra=0.0, dec=0.0, cr_method="lacosmic")),
+    ("unknown noise_calibration",
+     dict(name="bad", ra=0.0, dec=0.0, noise_calibration="casertano")),
     ("injection dials without inject_image",
      dict(name="bad", ra=0.0, dec=0.0, inject_pixel_scale=0.05)),
     ("inject_image without its pixel scale",
@@ -231,7 +237,8 @@ for label, kwargs in attempts:
 
 """
 The full rule set: RA within +/-360 and Dec within +/-90 degrees; `final_pixfrac` in (0, 1];
-`cr_method` one of "driz_cr"/"deepcr" and `psf_star_pass` one of "auto"/"science"/"no_cr"; the
+`cr_method` one of "driz_cr"/"deepcr", `psf_star_pass` one of "auto"/"science"/"no_cr" and
+`noise_calibration` one of "empirical"/"ivm"/"ivm_times_r"; the
 cutout and both PSF shapes two positive integers with the PSF shapes odd; the `alma_sim_*` times
 and frequency positive; and injection all-or-nothing — `inject_image` requires
 `inject_pixel_scale`, and no injection dial may be set without `inject_image`.

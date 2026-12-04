@@ -235,8 +235,10 @@ dials actually used — the audit trail for every number in this script.
 print(f"drizzle block    : {json.dumps(provenance['drizzle'], indent=2)}")
 
 """
-Third, the noise block — and a by-hand check of its arithmetic. The recorded
-`correlated_noise_factor` should equal the Casertano R for our dials: pixfrac p = 1.0 at
+Third, the noise block, and a by-hand check of its arithmetic. The default noise map does not
+apply R: it scales the weight-map noise by k (`background_scale`), measured on blank sky (see
+`guides/noise_maps.py`). The record keeps the Casertano R as `casertano_r_reference`, which
+should equal the R for our dials: pixfrac p = 1.0 at
 scale ratio s = 1.0 (output scale / native scale = 0.0396 / 0.0396), which the public
 `casertano_r` helper computes directly. At p = 1, s = 1 the variance-reduction factor is
 r = 1 - p/(3s) = 2/3, so R = 1/r = 1.5.
@@ -247,7 +249,8 @@ r_by_hand = casertano_r(
 )
 
 print(f"casertano_r(p=1.0, s=1.0) = {r_by_hand:.4f}")
-print(f"recorded in provenance    = {provenance['noise']['correlated_noise_factor']:.4f}")
+print(f"recorded in provenance    = {provenance['noise']['casertano_r_reference']:.4f}")
+print(f"background_scale k        = {provenance['noise']['background_scale']:.4f}")
 
 """
 The noise block also records `empirical_background_rms` — the sigma-clipped sky RMS measured

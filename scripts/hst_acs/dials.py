@@ -9,7 +9,8 @@ literature does *not* agree on them: the output pixel scale (`final_scale`), the
 (`final_pixfrac`), the drizzle kernel (`final_kernel`) and the cosmic-ray strategy (`cr_method`).
 
 This script is the trade study for those dials. It explains what each one does physically, what it
-costs in correlated noise (with the Casertano factor computed live), what the SLACS, SL2S and
+costs in correlated noise (with the Casertano factor computed live), how the noise map is
+calibrated against the correlation that remains, what the SLACS, SL2S and
 Bayer et al. reductions actually chose, and how to decide for your own target. Everything down to
 the final section runs offline in seconds — the only network-touching part is an optional
 re-reduction at a second pixfrac, which is switched off by default.
@@ -24,6 +25,7 @@ __Contents__
 - **Final Scale:** The output pixel size — resolution versus per-pixel depth and noise correlation.
 - **Final Pixfrac:** The drizzle drop size — the PSF/noise-correlation trade at the heart of drizzling.
 - **The Casertano Factor, Live:** Compute R across pixfrac and scale with `casertano_r`.
+- **Noise Calibration:** `TargetSpec.noise_calibration`, which sets how the noise map accounts for the correlation.
 - **Weight Uniformity:** The diagnostic that tells you when pixfrac is too small for your dithers.
 - **Final Kernel:** The drop shape — square default, and what the alternatives buy you.
 - **What The Literature Chose:** SLACS V, SLACS IX, SL2S and Bayer et al. disagree — a field guide.
@@ -109,10 +111,11 @@ __The Casertano Factor, Live__
 
 Whatever pixfrac you choose, the drizzled mosaic's pixel-to-pixel RMS *understates* the noise a
 lens-model chi-squared actually experiences, because drizzling shares each input electron between
-neighbouring output pixels. The standard correction is the analytic factor R of Casertano et al.
-2000 (AJ 120, 2747, appendix) — a function of only pixfrac p and the scale ratio s
-(output scale / native scale). **PyAutoReduce** multiplies every mosaic noise-map by R and records
-it in `reduction.json` as `drizzle.correlated_noise_factor`.
+neighbouring output pixels. The standard description is the analytic factor R of Casertano et al.
+2000 (AJ 120, 2747, appendix), a function of only pixfrac p and the scale ratio s
+(output scale / native scale). **PyAutoReduce** records it in `reduction.json` as
+`drizzle.correlated_noise_factor` (and `noise.casertano_r_reference`). By default it does not
+multiply the noise map by R; the next section explains why.
 
 `casertano_r` is a public helper, so we can map the whole trade space in a few lines. The s = 1
 column is the ACS default grid; the s = 0.6 column shows how much harsher the correction gets on
@@ -137,8 +140,30 @@ pixfrac 1.0, 1.364 at the 0.8 default, 1.250 at 0.6. Two readings of this table 
   but not transformative. The fine-grid column is where R gets punishing, which is another reason
   the default stays at the native scale.
 - R is a *scalar approximation* to a correlation that is really a neighbourhood covariance. It
-  makes the noise-map faithful for a chi-squared that treats pixels as independent — the honest
-  correction, not a perfect one. `guides/noise_maps.py` develops this point in full.
+  predicts how much the noise grows on scales larger than a pixel, not the full covariance.
+  `guides/noise_maps.py` develops this point in full.
+
+__Noise Calibration__
+
+One more setting matters for the noise, though it is not a drizzle keyword: it decides how the
+noise map accounts for the correlation the drizzle dials leave behind.
+`TargetSpec.noise_calibration` has three values:
+
+- `"empirical"` (default): `sigma = sqrt(k^2/W + max(sci,0)/t)`, where k is measured on the
+  mosaic's own blank sky so that the background term equals `sigma_5`, the scatter of 5 x 5
+  pixel sums divided by 5. Because k is measured, it follows whatever pixfrac and scale you
+  chose.
+- `"ivm"`: k = 1, the plain weight-map noise.
+- `"ivm_times_r"`: the old recipe, R times the plain noise.
+
+Multiplying by R double-counts: the AstroDrizzle weight map already carries most of the
+correlation. On three ACS F814W SLACS mosaics at pixfrac 0.8, `1/sqrt(W)` sat 1.21 to 1.27
+times above the blank-sky pixel RMS, k came out at 1.10 to 1.17 against R = 1.364, and the
+`"ivm_times_r"` maps were about 23% above the measured noise.
+"""
+print(f"Default noise_calibration: {TargetSpec(name='demo', ra=0.0, dec=0.0).noise_calibration}")
+
+"""
 
 __Weight Uniformity__
 
@@ -168,7 +193,7 @@ sharpness against noise properties and speed; SLACS IX used a Gaussian kernel wi
 which is part of why the legacy SLACS mosaics cannot be reproduced bit-for-bit today.
 
 Unless you are chasing parity with a specific historical reduction, keep "square": it is the
-best-characterised choice, and the Casertano R treatment above is derived for it.
+best-characterised choice, and the Casertano R analysis above is derived for it.
 
 __What The Literature Chose__
 
@@ -253,9 +278,9 @@ is not finished.
 __A Second Reduction (Optional)__
 
 Everything above ran offline. To *feel* the pixfrac trade on real data, re-reduce the
-`start_here.py` target at pixfrac 1.0 and compare the two `reduction.json` records (and, if you
-wish, the two noise maps — their ratio should track R(1.0)/R(0.8) = 1.100 in the blank-sky
-limit).
+`start_here.py` target at pixfrac 1.0 and compare the two `reduction.json` records. Casertano predicts R(1.0)/R(0.8) = 1.100; the
+measured `noise.blank_sky.sigma_5_over_pixel_rms` of the two runs shows how much more correlated
+the pixfrac 1.0 mosaic actually is, and `noise.background_scale` how the calibration responded.
 
 This re-runs the full pipeline (the exposure cache makes it a re-drizzle, not a re-download), so
 it is gated behind an environment variable rather than running on import:
@@ -282,7 +307,10 @@ if os.environ.get("AUTOREDUCE_DIALS_RERUN") == "1":
     record = reduce_target(spec, cache_root=CACHE_ROOT, output_root=OUTPUT_ROOT)
 
     print("\npixfrac 1.0 diagnostics:")
-    print(f"  correlated_noise_factor : {record['drizzle']['correlated_noise_factor']:.3f}")
+    print(f"  Casertano R (reference) : {record['drizzle']['correlated_noise_factor']:.3f}")
+    print(f"  background_scale k      : {record['noise']['background_scale']:.3f}")
+    print(f"  sigma_5 / pixel RMS     : "
+          f"{record['noise']['blank_sky']['sigma_5_over_pixel_rms']:.3f}")
     print(f"  weight_uniformity       : {record['drizzle']['weight_uniformity']}")
     print("\nCompare against output/slacs0008-0004/reduction.json from start_here.py.")
 else:
