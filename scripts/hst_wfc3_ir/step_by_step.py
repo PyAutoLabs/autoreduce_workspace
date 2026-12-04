@@ -127,14 +127,14 @@ with two IR-flavored points worth understanding:
 
 __Stage 5, Noise__
 
-The recipe is the shared one (`guides/noise_maps.py`):
+The recipe is the shared HST one (`guides/noise_maps.py`):
 
-    sigma_i = R * sqrt(N_i / t_exp + 1 / W_i)
+    sigma_i = sqrt(k^2 / W_i + max(N_i, 0) / t_exp)
 
 with the Poisson term built from the source counts and the total exposure time, and the
 background term from the IVM drizzle weights. Nothing in the formula changes for IR — the
 mosaic is in e-/s either way (on CCDs the drizzle's `final_units='cps'` conversion made it
-so; on IR the `_flt` arrived that way) — but one input changes a lot: **R**. At the
+so; on IR the `_flt` arrived that way) — but the drizzle correlation changes a lot, and with it the Casertano **R**. At the
 recommended 0.065"/pixel from 0.128" native, the scale ratio s ~ 0.51 is *smaller than the
 pixfrac* (1.0), which puts the reduction on the fine-grid branch of the Casertano et al.
 (2000, AJ 120, 2747) formula, where correlation grows steeply as the grid refines. Compute
@@ -147,10 +147,14 @@ print(f"R at s = 1.0 (native-scale CCD convention): {casertano_r(pixfrac=1.0, sc
 print(f"R at s = {s:.3f} (this IR reduction)        : {casertano_r(pixfrac=1.0, scale_ratio=s):.3f}")
 
 """
-The delivered noise map is inflated by that larger R wholesale — the transparent price of
-drizzling to a resolving grid. If a modeling analysis is noise-correlation sensitive (e.g.
-the surface-brightness-anomaly science behind the UVIS anchor), the recorded R is the number
-to propagate.
+The delivered noise map does not multiply by R. The noise stage measures k on the mosaic's
+own blank sky (`TargetSpec.noise_calibration="empirical"`), so the map follows whatever
+correlation this grid actually produced; R is recorded as `noise.casertano_r_reference`. If a
+modeling analysis is noise-correlation sensitive (e.g. the surface-brightness-anomaly science
+behind the UVIS anchor), read the measured correlation in `noise.blank_sky` alongside R.
+k was validated on ACS/WFC F814W mosaics only; this is a WFC3 reduction, so read the
+`noise.blank_sky` block (number of blocks, `sigma_5`, adjacent-pixel correlation) before trusting
+the calibration on your own data.
 
 __Stage 6, PSF and Packaging__
 
@@ -217,8 +221,9 @@ IR reduction — all three recorded, every run.
 print(f"drizzle block    : {json.dumps(provenance['drizzle'], indent=2)}")
 
 """
-The noise block: the recorded `correlated_noise_factor` should match the fine-grid
-`casertano_r` computed by hand above, and `empirical_background_rms` is the measured sky RMS
+The noise block: the recorded `casertano_r_reference` should match the fine-grid
+`casertano_r` computed by hand above, `background_scale` is the measured k, and
+`empirical_background_rms` is the measured sky RMS
 in e-/s. Both helpers are public, so we close the loop on the packaged cutout directly (the
 cutout value differs slightly from the recorded full-mosaic value — same estimator,
 different footprint):
@@ -260,8 +265,9 @@ print(f"TEXPTIME: {header.get('TEXPTIME', 'missing')}")
 """
 Second, the noise-floor closure — the same check the UVIS anchor validates against its
 published sigma_sky, run here as internal validation (no published IR anchor exists for this
-field). In blank sky the noise recipe reduces to approximately R * sigma_sky, so the noise
-map's faint floor (5th percentile) over R times the measured sky RMS should sit near 1. On a
+field). In blank sky the noise recipe reduces to about k/sqrt(W), calibrated to `sigma_5`
+(the scatter of 5 x 5 pixel sums divided by 5, in `noise.blank_sky`), so the noise map's faint
+floor (5th percentile) over `sigma_5` should sit near 1. On a
 few-dither IR mosaic expect the agreement to be looser than the UVIS case — the spatially
 varying depth that the weight map records genuinely widens the noise distribution — but a
 ratio far from unity would mean the noise map and the sky disagree, and that is a reduction
@@ -269,12 +275,11 @@ problem, not a statistic to explain away.
 """
 noise = fits.getdata(out_dir / "noise_map.fits").astype(float)
 
-r_factor = provenance["noise"]["correlated_noise_factor"]
-sky_rms = provenance["noise"]["empirical_background_rms"]
+sigma_5 = provenance["noise"]["blank_sky"]["sigma_5"]
 
-closure = float(np.nanpercentile(noise, 5)) / (r_factor * sky_rms)
+closure = float(np.nanpercentile(noise, 5)) / sigma_5
 
-print(f"noise floor / (R * sky RMS): {closure:.3f}")
+print(f"noise floor / sigma_5: {closure:.3f}")
 
 """
 __Wrap Up__

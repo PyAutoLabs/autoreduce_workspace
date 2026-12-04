@@ -141,9 +141,9 @@ print(f"R at native scale, pixfrac 1.0      : {r_uvis_native:.3f}")
 print(f"R at 0.065\" from 0.128\", pixfrac 1.0: {r_ir_fine:.3f}")
 
 """
-R is materially larger on the IR grid — every pixel's noise is inflated by that factor in the
-delivered noise map, and the value is recorded per run in `reduction.json`. That is the price
-of resolution, paid transparently. If your science prefers uncorrelated noise over sampling,
+R is materially larger on the IR grid: the noise is more correlated, the price of
+resolution. The delivered noise map does not multiply by R; it scales the weight-map noise by
+k, measured on the mosaic's own blank sky, and records both k and R in `reduction.json`. If your science prefers uncorrelated noise over sampling,
 `final_scale=0.128` at pixfrac 1.0 gets you back to shift-and-add (R = 1.5); the dial is
 yours.
 
@@ -227,14 +227,16 @@ On few-dither IR data, two diagnostics deserve first attention:
   coverage story above. Below ~0.2 is the acceptable regime; pixfrac 0.8 on this data fails
   the *finite-noise* guard outright, and even passing values on IR snapshots run higher than
   a well-dithered ACS program's.
-- `noise.correlated_noise_factor` — should match the fine-grid `casertano_r` computed by
-  hand above.
+- `noise.casertano_r_reference` — should match the fine-grid `casertano_r` computed by
+  hand above. `noise.background_scale` is the k actually applied; it was validated on ACS
+  F814W only, so check `noise.blank_sky` on IR data.
 
 The IR channel has no CTE stage, so unlike UVIS there is no CTE model to audit — one whole
 class of systematics simply absent.
 """
 print(f"weight_uniformity : {record['drizzle']['weight_uniformity']}")
-print(f"correlated_noise_R: {record['noise']['correlated_noise_factor']:.3f} (by hand: {r_ir_fine:.3f})")
+print(f"casertano_r_ref   : {record['noise']['casertano_r_reference']:.3f} (by hand: {r_ir_fine:.3f})")
+print(f"background_scale k: {record['noise']['background_scale']:.3f}")
 print(f"n_exposures       : {record['acquire']['n_exposures']}")
 print(f"psf               : {json.dumps(record['psf'], indent=2)}")
 

@@ -228,9 +228,10 @@ combined. There is no maintained community pipeline to wrap — KAI, the standar
   background variance, so the accumulated weight map is the IVM the shared noise recipe
   expects.
 
-- **Noise + PSF** — the same noise recipe as HST/JWST, `R x sqrt(sci/exptime + 1/wht)`,
-  with the Casertano et al. 2000 (AJ 120, 2747) correlated-noise factor R carried over
-  unchanged because the resampling engine is identical; and the tier-A PSF-star treatment,
+- **Noise + PSF** — the constructed noise recipe `R x sqrt(sci/exptime + 1/wht)`, with the
+  Casertano et al. 2000 (AJ 120, 2747) correlated-noise factor R carried over because the
+  resampling engine is the same as HST's. (HST reductions have since moved to a background
+  scale measured on blank sky, `TargetSpec.noise_calibration`; Keck still applies R.) and the tier-A PSF-star treatment,
   described below.
 
 __Distortion Epochs__
@@ -451,7 +452,7 @@ The following locations of the workspace are good places to checkout next:
 - `scripts/keck_nirc2/step_by_step.py`: every ground stage above, demonstrated standalone on the cached frames with the literature.
 - `scripts/keck_nirc2/psf.py`: the AO PSF problem end to end — candidates, vetting gates, the provisional contract.
 - `scripts/keck_nirc2/simulator.py`: injecting a synthetic lensed source into the real prepared frames to test recovery.
-- `scripts/guides/noise_maps.py`: the shared noise recipe, Casertano R and the closure statistics across instruments.
+- `scripts/guides/noise_maps.py`: the noise recipes per instrument, the Casertano R and the closure statistics.
 - `scripts/guides/output_contract.py`: the 4-file + `reduction.json` contract every instrument path emits.
 
 __Env__ (Developer Only)

@@ -312,7 +312,7 @@ pipeline). Distortion correction is where correlated noise enters a NIRC2 reduct
 it once, jointly, keeps it accountable.
 
 Each frame's weight in the combine is its *inverse background variance* (sky + dark + read
-noise, in cps^2) — so the accumulated weight map is exactly the IVM the shared noise recipe
+noise, in cps^2) — so the accumulated weight map is exactly the IVM the Keck noise recipe
 `R x sqrt(sci/exptime + 1/wht)` expects, and the noise stage needs no Keck-specific branch
 at all.
 

@@ -15,7 +15,8 @@ zero-weight pixels and the finite-noise guard refused to ship, establishing the 
 Read in order:
 
 1. `start_here.py` — the IR anchor reduction end to end: detector physics, the 0.065"
-   drizzle choice, the fine-grid Casertano R, and the speckle finding.
+   drizzle choice, the fine-grid Casertano R (recorded; the noise map uses the measured
+   blank-sky scale), and the speckle finding.
 2. `step_by_step.py` — the `calwf3` IR calibration chain and every stage's delta, with the
    WHT-uniformity reading on few-dither data.
 
