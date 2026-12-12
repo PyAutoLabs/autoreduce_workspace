@@ -28,7 +28,7 @@ __Contents__
 - **The Inject Block:** The provenance that marks this dataset as synthetic.
 - **Flux Recovery:** Close the loop — shortest-baseline flux vs the injected total.
 - **UV Coverage:** The simulated array's sampling pattern.
-- **Load In PyAutoLens:** The dirty image of your own simulated source.
+- **Load The Dataset:** The dirty image of your own simulated source.
 - **Real-MS Injection:** What is deliberately deferred, and the literature route it maps to.
 - **Wrap Up:** Summary and good places to check out next.
 
@@ -274,33 +274,33 @@ plt.close()
 print(f"\nSaved uv-coverage plot to {uv_png.resolve()}")
 
 """
-__Load In PyAutoLens__
+__Load The Dataset__
 
 The consumer-side round trip, exactly as for real data — which is the point: a simulated
 dataset that loads and images identically to a real one is a simulated dataset you can
 use to rehearse an entire modeling workflow. The dirty image should show your ring.
 """
 try:
-    import autolens as al
+    import autoarray as aa
 except ImportError:
-    al = None
+    aa = None
     print(
-        "\nPyAutoLens is not installed, so the dirty-image check is skipped "
-        "(pip install autolens). The simulated dataset itself is complete."
+        "\nPyAutoArray is not installed, so the dirty-image check is skipped "
+        "(pip install autoarray). The simulated dataset itself is complete."
     )
 
-if al is not None:
-    real_space_mask = al.Mask2D.circular(
+if aa is not None:
+    real_space_mask = aa.Mask2D.circular(
         shape_native=(128, 128),    # matches the 2.6" input field at 0.02"/pixel
         pixel_scales=0.02,
         radius=1.2,                 # arcsec — contains the 0.45"-radius ring
     )
-    dataset = al.Interferometer.from_fits(
+    dataset = aa.Interferometer.from_fits(
         data_path=out_dir / "data.fits",
         noise_map_path=out_dir / "noise_map.fits",
         uv_wavelengths_path=out_dir / "uv_wavelengths.fits",
         real_space_mask=real_space_mask,
-        transformer_class=al.TransformerNUFFT,
+        transformer_class=aa.TransformerNUFFT,
     )
     dirty = np.asarray(dataset.dirty_image.native)
     peak_over_rms = float(np.max(np.abs(dirty)) / np.std(dirty))
@@ -336,7 +336,7 @@ __Wrap Up__
 
 You simulated an ALMA observation of a ring + core source you specified to the microjansky,
 watched the identical visibility chain reduce it, verified the injected flux came back at
-the shortest baselines, and imaged the result through **PyAutoLens**.
+the shortest baselines, and imaged the result through **PyAutoArray**.
 
 Good places to checkout next:
 

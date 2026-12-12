@@ -62,12 +62,19 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
 
-      - name: Install autoreduce + plotting deps + autoarray
+      - name: Install autoreduce + plotting deps + autoarray (from source: orientation="wcs" is on PyAutoArray main only)
         run: |
           pip install --upgrade pip setuptools wheel
           pip install ./PyAutoReduce matplotlib scipy
           pip install ./PyAutoNerves ./PyAutoArray
-          python -c "import autoarray"
+
+      # Rule R2 (PyAutoReduce#102): scripts may use autoarray to load the
+      # products, never autolens, autogalaxy or autofit.
+      - name: Check no modelling imports
+        run: python autoreduce_workspace/config/build/check_imports.py
+
+      - name: Import autoarray
+        run: python -c "import autoarray as aa; print('autoarray', aa.__version__)"
 
       - name: Run offline workspace scripts
         run: |

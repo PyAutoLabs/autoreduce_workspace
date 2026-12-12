@@ -37,7 +37,7 @@ __Contents__
 - **Stokes I And The Noise Map:** The polarization combine formula and sigma = 1/sqrt(WEIGHT).
 - **The Product Triplet:** The three (Nvis, 2) FITS files and their diagnostic sidecars.
 - **UV Coverage:** Plot the uv-plane sampling of the combined dataset.
-- **Load In PyAutoLens:** `al.Interferometer.from_fits` plus a dirty-image sanity check.
+- **Load The Dataset:** `aa.Interferometer.from_fits` plus a dirty-image sanity check.
 - **Wrap Up:** Summary and good places to check out next.
 
 __Why Visibilities__
@@ -361,8 +361,9 @@ for zero information gain over the weighted average.
 
 Two things are deliberately *absent* from this noise map:
 
-- **No Casertano correlated-noise factor.** The imaging pipelines multiply their RMS maps
-  by the Casertano R factor because drizzling resamples pixels and correlates their noise.
+- **No Casertano correlated-noise factor.** The imaging pipelines must account for
+  correlated noise (the Casertano R factor on Keck and JWST, a blank-sky calibration on HST)
+  because drizzling resamples pixels and correlates their noise.
   Visibilities are not resampled pixels — each is an independent sample — so no such
   correction exists or is applied here.
 
@@ -430,15 +431,18 @@ plt.close()
 print(f"\nSaved uv-coverage plot to {uv_png.resolve()}")
 
 """
-__Load In PyAutoLens__
+__Load The Dataset__
 
-The consumer-side round trip. **PyAutoReduce** never imports **PyAutoLens** (a hard
-boundary — the reducer stays releasable on its own), so this load is the workspace's job.
+The consumer-side round trip. **PyAutoReduce** never imports the modeling stack (a hard
+boundary — the reducer stays releasable on its own), so this load is the workspace's job. It
+uses **PyAutoArray**, the data layer that **PyAutoLens** builds on; to model the lens, load the
+same triplet with `al.Interferometer.from_fits` in **PyAutoLens** (see
+https://github.com/PyAutoLabs/autolens_workspace/blob/main/scripts/interferometer/start_here.py).
 Two modeling-side choices enter here that are *not* reduction products:
 
 - `real_space_mask` defines the sky region the source and lens are reconstructed within —
   its pixel scale and extent are yours to choose against the uv coverage above.
-- `transformer_class` selects the Fourier transform: `al.TransformerNUFFT` scales to large
+- `transformer_class` selects the Fourier transform: `aa.TransformerNUFFT` scales to large
   visibility counts (the Powell et al. 2021 lesson, https://arxiv.org/abs/2005.03609).
 
 The dirty image — the direct inverse transform of the visibilities, no deconvolution — is
@@ -446,34 +450,34 @@ the honest quick-look: if the lensed source is real and bright, its peak stands 
 the residual rms. This mirrors the pipeline's own validation check on this dataset.
 """
 try:
-    import autolens as al
+    import autoarray as aa
 except ImportError:
-    al = None
+    aa = None
     print(
-        "\nPyAutoLens is not installed, so the final loading check is skipped "
-        "(pip install autolens). The reduction itself is complete — the product "
+        "\nPyAutoArray is not installed, so the final loading check is skipped "
+        "(pip install autoarray). The reduction itself is complete — the product "
         "triplet above is ready for any uv-plane modeling tool."
     )
 
-if al is not None:
-    real_space_mask = al.Mask2D.circular(
+if aa is not None:
+    real_space_mask = aa.Mask2D.circular(
         shape_native=(256, 256),    # real-space grid the source/lens are evaluated on
         pixel_scales=0.05,          # arcsec / pixel — chosen for the ~0.1" scales the uv coverage reaches
         radius=4.0,                 # arcsec — comfortably contains the ~1.5" diameter ring
     )
 
-    dataset = al.Interferometer.from_fits(
+    dataset = aa.Interferometer.from_fits(
         data_path=out_dir / "data.fits",
         noise_map_path=out_dir / "noise_map.fits",
         uv_wavelengths_path=out_dir / "uv_wavelengths.fits",
         real_space_mask=real_space_mask,
-        transformer_class=al.TransformerNUFFT,
+        transformer_class=aa.TransformerNUFFT,
     )
 
     dirty = np.asarray(dataset.dirty_image.native)
     peak_over_rms = float(np.max(np.abs(dirty)) / np.std(dirty))
     print(
-        f"\nLoaded {dataset.data.shape[0]} visibilities into al.Interferometer; "
+        f"\nLoaded {dataset.data.shape[0]} visibilities into aa.Interferometer; "
         f"dirty-image peak/rms = {peak_over_rms:.1f} (expect >> 1 for a detected ring)."
     )
 
@@ -493,7 +497,7 @@ You reduced ALMA Band 6 observations of the lensed DSFG G09v1.40 from a calibrat
 measurement set to a modeling-ready visibility dataset: field-split and channel-averaged
 with CASA, extracted to numpy, combined to Stokes I with weights-derived noise, packaged
 as the `(Nvis, 2)` triplet, and verified by a dirty-image quick look through
-**PyAutoLens**.
+**PyAutoArray**.
 
 Good places to checkout next:
 

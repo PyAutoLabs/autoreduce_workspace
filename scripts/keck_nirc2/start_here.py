@@ -33,7 +33,7 @@ __Contents__
 - **Noise Closure:** Check the noise map against the blank-sky scatter of the mosaic itself.
 - **PSF Candidates:** Every PSF-star epoch ships as a candidate, and the PSF is provisional by contract.
 - **Plots:** Visualize the data, noise map and PSF.
-- **Loading In PyAutoLens:** Load the products with `al.Imaging.from_fits`.
+- **Loading The Dataset:** Load the products north up with `aa.Imaging.from_fits`.
 - **The Plate-Scale Caveat:** The narrow-camera plate scale in the adapter is under revision — correct it at load time.
 - **Open Items:** What this pipeline honestly does not do yet.
 - **Wrap Up:** Summary and where to go next.
@@ -378,11 +378,14 @@ around the lens galaxy. This is the image in which a 10^8 solar-mass dark subhal
 detectable; everything the reduction did (sky, distortion, one-pass resampling, honest
 noise, candidate PSFs) exists to keep that signal trustworthy.
 
-__Loading In PyAutoLens__
+__Loading The Dataset__
 
 The products load directly into **PyAutoLens** — that is the whole point of the output
-contract. The import is guarded so this reduction script stands alone if **PyAutoLens** is
-not installed.
+contract. The check below loads them with **PyAutoArray**, the data layer of **PyAutoLens**,
+with `orientation="wcs"` so each file's WCS sets the row order and north is up; to model the
+lens, load the same files with `al.Imaging.from_fits` (https://github.com/PyAutoLabs/autolens_workspace/blob/main/scripts/imaging/start_here.py).
+The import is guarded so this reduction script stands alone if **PyAutoArray** is not
+installed.
 
 __The Plate-Scale Caveat__
 
@@ -403,22 +406,23 @@ pixel_scale_true = pixel_scale_asbuilt * (9.952 / 9.942)  # Yelda et al. 2010 pl
 print(f"As-built pixel scale: {pixel_scale_asbuilt}\"  ->  corrected: {pixel_scale_true:.6f}\"")
 
 try:
-    import autolens as al
+    import autoarray as aa
 except ImportError:
-    al = None
+    aa = None
     print(
-        "PyAutoLens is not installed (pip install autolens), so the loading demonstration "
+        "PyAutoArray is not installed (pip install autoarray), so the loading check "
         "is skipped — the reduction itself is complete and the products are on disk."
     )
 
-if al is not None:
-    dataset = al.Imaging.from_fits(
+if aa is not None:
+    dataset = aa.Imaging.from_fits(
         data_path=out_dir / "data.fits",  # the drizzled K' cutout, e-/s.
         noise_map_path=out_dir / "noise_map.fits",  # matching RMS map (already x R).
         psf_path=out_dir / "psf.fits",  # the sharpest tier-A candidate — provisional, see psf.py.
         pixel_scales=pixel_scale_true,  # the plate-scale-corrected value, NOT the packaged one.
+        orientation="wcs",  # each file's WCS sets the row order: north up, east left.
     )
-    print(f"Loaded al.Imaging with shape {dataset.data.shape_native} at {pixel_scale_true:.6f}\"/pixel.")
+    print(f"Loaded aa.Imaging north-up with shape {dataset.data.shape_native} at {pixel_scale_true:.6f}\"/pixel.")
 
 """
 For real modeling of this system the SHARP practice is to fit at 20 mas via 2x2 binning

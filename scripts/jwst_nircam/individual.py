@@ -36,7 +36,7 @@ __Contents__
 - **Registration Residuals and the Reliability Flag:** The edge-of-detector story and the honest null.
 - **Per-Frame PSFs and the STPSF Fallback:** Tier-1 ePSF per frame, Tier 2b when stars run out.
 - **Frame-Level Caveats:** The artifacts that arrive unmitigated.
-- **Loading a Frame in PyAutoLens:** Each frame pair is a native-scale `al.Imaging`.
+- **Loading a Frame:** Each frame pair is a native-scale `aa.Imaging`, loaded north up.
 - **Wrap Up:** Where to go next.
 
 __Imports__
@@ -272,35 +272,38 @@ this honesty; your modeling error budget should too. For routine extended-source
 the mosaic remains the default — frames are the precision option, most compelling for
 undersampled SW data and substructure/shear-grade measurements.
 
-__Loading a Frame in PyAutoLens__
+__Loading a Frame__
 
-Each frame folder is itself a valid `al.Imaging` dataset at the native pixel scale —
+Each frame folder is itself a valid imaging dataset at the native pixel scale —
 `data.fits` + `noise_map.fits` (+ `psf.fits` where viable). Joint fitting then means
 one `Analysis` per frame, summed — with the mass model shared and, if the registration
-residuals warrant, per-frame offsets free.
+residuals warrant, per-frame offsets free (in **PyAutoLens**, which loads each frame with
+`al.Imaging.from_fits`). The check below loads one frame with **PyAutoArray** and
+`orientation="wcs"`, so the frame's own WCS sets the row order.
 """
 try:
-    import autolens as al
+    import autoarray as aa
 except ImportError:
-    al = None
+    aa = None
     print(
-        "PyAutoLens is not installed (pip install autolens), so the frame-loading demo "
+        "PyAutoArray is not installed (pip install autoarray), so the frame-loading check "
         "is skipped — the frame products above are complete."
     )
 
-if al is not None:
+if aa is not None:
     loadable = [e for e in manifest["frames"] if e["psf"].get("method") not in (None, "none")]
     if loadable:
         entry = loadable[0]
         frame_dir = frames_dir / entry["dir"]
-        frame_dataset = al.Imaging.from_fits(
+        frame_dataset = aa.Imaging.from_fits(
             data_path=frame_dir / "data.fits",
             noise_map_path=frame_dir / "noise_map.fits",
             psf_path=frame_dir / "psf.fits",
             pixel_scales=manifest["native_scale"],  # native pixels — no resampling anywhere
+            orientation="wcs",  # each file's WCS sets the row order: north up, east left.
         )
         print(
-            f"Loaded frame {entry['dir']} as al.Imaging: shape "
+            f"Loaded frame {entry['dir']} north-up as aa.Imaging: shape "
             f"{frame_dataset.data.shape_native} at {manifest['native_scale']}\"/pixel."
         )
 
