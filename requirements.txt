@@ -1,4 +1,11 @@
 pyautoreduce[hst]
+autoarray
+
+# autoarray loads and inspects the products at the end of each script (never
+# autolens, autogalaxy or autofit; config/build/check_imports.py enforces it).
+# The scripts load imaging with `orientation="wcs"`, which needs an autoarray
+# release after 2026.12.3.1 (PyAutoArray#738); until then install PyAutoArray
+# from its main branch.
 
 # Per-instrument extras — install what your scripts need (see README.md):
 #

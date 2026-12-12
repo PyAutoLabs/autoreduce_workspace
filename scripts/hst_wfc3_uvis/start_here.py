@@ -29,7 +29,7 @@ __Contents__
 - **Provenance:** Walk the returned provenance record's key diagnostics.
 - **Noise Validation:** Check the noise map against the published sigma_sky of ~0.002 e-/s.
 - **Plots:** Visualize the data, noise map and PSF.
-- **Load the Dataset in PyAutoLens:** Load the products as an `al.Imaging` dataset.
+- **Load the Dataset:** Load the products north up as an `aa.Imaging` dataset.
 - **Wrap Up:** Summary of the script and next steps.
 
 __The UVIS Channel__
@@ -272,7 +272,7 @@ plt.close(fig)
 print(f"Plot saved to: {plot_path}")
 
 """
-__Load the Dataset in PyAutoLens__
+__Load the Dataset__
 
 The product set is exactly the input format of **PyAutoLens**: `data.fits` (e-/s, WCS intact),
 `noise_map.fits` (matching RMS, correlated-noise corrected), `psf.fits` (21x21, odd,
@@ -280,29 +280,34 @@ unit-normalized) and the pixel scale recorded in `reduction.json`. Any pixel the
 could not trust carries a noise value of 1e8 with the data zeroed — "masked by noise" — so no
 mask surgery is needed on the modeling side.
 
-**PyAutoReduce** deliberately never imports **PyAutoLens** (it stays releasable on its own),
-so the load below is guarded: if **PyAutoLens** is not installed the reduction is still
+The load below uses **PyAutoArray**, the data layer of **PyAutoLens**, with `orientation="wcs"`
+so each file's WCS sets the row order and the dataset comes out north up. To model it, load
+the same files with `al.Imaging.from_fits` in **PyAutoLens**: https://github.com/PyAutoLabs/autolens_workspace/blob/main/scripts/imaging/start_here.py.
+
+**PyAutoReduce** deliberately never imports the modeling stack (it stays releasable on its own),
+so the load below is guarded: if **PyAutoArray** is not installed the reduction is still
 complete and the message tells you how to proceed.
 """
 try:
-    import autolens as al
+    import autoarray as aa
 except ImportError:
-    al = None
+    aa = None
     print(
-        "PyAutoLens is not installed, so the final loading step is skipped. "
-        "Run `pip install autolens` to model this dataset — the reduction "
+        "PyAutoArray is not installed, so the final loading check is skipped. "
+        "Run `pip install autoarray` to run it — the reduction "
         "itself is complete and the FITS products are on disk."
     )
 
-if al is not None:
-    dataset = al.Imaging.from_fits(
+if aa is not None:
+    dataset = aa.Imaging.from_fits(
         data_path=out_dir / "data.fits",
         noise_map_path=out_dir / "noise_map.fits",
         psf_path=out_dir / "psf.fits",
         pixel_scales=record["package"]["pixel_scale"],
+        orientation="wcs",  # each file's WCS sets the row order: north up, east left.
     )
     print(
-        f"Loaded al.Imaging dataset: shape {dataset.data.shape_native} at "
+        f"Loaded aa.Imaging dataset north-up: shape {dataset.data.shape_native} at "
         f"{record['package']['pixel_scale']}\"/pix — ready for lens modeling "
         "(see autolens_workspace/scripts/imaging/start_here.py)."
     )

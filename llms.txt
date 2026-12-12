@@ -2,7 +2,7 @@ If your AI can't browse GitHub, paste this entire file into the chat as context.
 
 # PyAutoReduce Workspace
 
-> Example and tutorial scripts (and generated notebooks) for reducing raw archival telescope data
+> Example and tutorial scripts for reducing raw archival telescope data
 > (HST, JWST, Keck-AO, ALMA, survey cutouts) into modeling-ready datasets for **PyAutoLens** /
 > **PyAutoGalaxy** with **PyAutoReduce**. This file is a routing layer: given a user's task, point
 > them to the RIGHT existing script/notebook/guide in this workspace instead of inventing code.

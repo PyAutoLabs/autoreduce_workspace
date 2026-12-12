@@ -35,7 +35,7 @@ __Contents__
 - **The PSF:** The empirical ePSF shipped with the dataset (full story in `psf.py`).
 - **Output Products:** The four FITS files plus `reduction.json` on disk.
 - **Plots:** Inspect the data, noise-map and PSF with matplotlib.
-- **Load In PyAutoLens:** The dataset loads directly via `al.Imaging.from_fits`.
+- **Load The Dataset:** The dataset loads directly, north up, via `aa.Imaging.from_fits`.
 - **Wrap Up:** Where to go next in the workspace.
 
 __Why SLACS Is The Quality Bar__
@@ -206,9 +206,9 @@ Reading these:
   speckle/holes); the pipeline's validation run measured 0.066 at pixfrac 0.8, comfortably
   uniform.
 
-- **`correlated_noise_factor`** — the Casertano et al. 2000 (AJ 120, 2747) scalar R applied to
-  the noise-map (next section). At the SLACS geometry (pixfrac 0.8, output scale = native scale)
-  R = 1.364.
+- **`correlated_noise_factor`** — the Casertano et al. 2000 (AJ 120, 2747) scalar R, recorded as
+  a reference value; the default noise map does not multiply by it (next section). At the SLACS
+  geometry (pixfrac 0.8, output scale = native scale) R = 1.364.
 
 - **`n_stars_used` / `star_source_pass`** — how many field stars built the PSF, and which drizzle
   pass they were measured on. `psf.py` explains why that second entry exists.
@@ -216,20 +216,26 @@ Reading these:
 __The Noise Recipe__
 
 Drizzle does not emit an RMS map, but a lens-model likelihood is only as good as its noise-map —
-chi^2 assumes it. **PyAutoReduce** constructs it per the strong-lensing literature (Bayer et al.,
-https://arxiv.org/abs/1803.05952, section 3.1, derived on exactly this kind of SLACS-style ACS
-data):
+chi^2 assumes it. **PyAutoReduce** constructs it from the strong-lensing literature recipe (Bayer
+et al., https://arxiv.org/abs/1803.05952, section 3.1, derived on exactly this kind of SLACS-style
+ACS data), with the background level measured on the mosaic itself:
 
-    sigma_i = R * sqrt( max(N_i, 0) / t_exp  +  1 / W_i )
+    sigma_i = sqrt( k^2 / W_i  +  max(N_i, 0) / t_exp )
 
-- The **background term** `1/W_i` comes from the IVM weight map — read noise, dark current and
-  sky in one term, per STScI weight-map semantics (DrizzlePac Handbook section 3.4).
+- The **background term** `k^2/W_i` comes from the IVM weight map — read noise, dark current and
+  sky in one term, per STScI weight-map semantics (DrizzlePac Handbook section 3.4). The single
+  number k is measured on the mosaic's own blank sky, so the background term matches the scatter
+  of 5 x 5 pixel sums (`TargetSpec.noise_calibration="empirical"`, the default). With k = 1 this
+  is the Bayer et al. recipe.
 - The **Poisson term** uses the source counts/s and the total exposure time, floored at zero so
   negative sky fluctuations never produce NaNs.
-- **R** is the Casertano et al. 2000 correlated-noise correction: drizzling shares each input
-  pixel among neighbouring output pixels, so a naive per-pixel RMS underestimates the noise a
-  chi^2 over the mosaic actually sees. R (1.364 here) inflates the map to compensate, and is
-  recorded in the provenance. `dials.py` shows how R varies with pixfrac.
+- **R** is the Casertano et al. 2000 correlated-noise factor: drizzling shares each input pixel
+  among neighbouring output pixels, so the per-pixel RMS underestimates the noise of larger-scale
+  structure. R (1.364 here) is recorded in the provenance as a reference value; the default noise
+  map does not multiply by it, because the IVM weight already carries most of the correlation and
+  R x IVM counts it twice. Measuring k on blank sky handles the correlation instead.
+  `dials.py` shows how R varies with pixfrac, and `scripts/guides/noise_maps.py` gives the full
+  story, including the older `"ivm_times_r"` mode.
 
 The pipeline fails loudly — it refuses to package — if the noise-map contains NaN or zero-weight
 pixels inside the cutout, rather than silently patching them.
@@ -267,7 +273,7 @@ The products on disk are the exact input set **PyAutoLens** loads:
 - `data.fits` — the 281x281 drizzled science cutout (~14" at 0.05"/pixel), WCS and units intact
   in the header (a deliberate deviation from the legacy SLACS cutouts, whose headers were
   stripped).
-- `noise_map.fits` — the matching per-pixel RMS map, R applied.
+- `noise_map.fits` — the matching per-pixel RMS map, background calibrated on blank sky.
 - `psf.fits` — the 21x21 compact PSF kernel for fit convolution.
 - `psf_full.fits` — the 61x61 extended PSF capturing the wings (for point-source work).
 - `reduction.json` — the complete provenance record you walked above, plus a software-version
@@ -330,37 +336,43 @@ You should see the elliptical deflector galaxy at the centre of the data panel w
 lensed arc around it, a noise-map that brightens over the galaxy (the Poisson term at work), and
 a sharp, centred PSF.
 
-__Load In PyAutoLens__
+__Load The Dataset__
 
 The whole point of the output contract: these files load directly into **PyAutoLens** with no
 further processing — no unit conversion, no header surgery, no mask file. Bad pixels are already
 handled by the masked-by-noise convention (noise = 1e8 where a pixel must not contribute), so any
 chi^2 ignores them automatically.
 
-The import is guarded — **PyAutoReduce** deliberately never depends on **PyAutoLens**, so this
+The check below loads them with **PyAutoArray** (the data layer of **PyAutoLens**) and
+`orientation="wcs"`, so each file's WCS sets the row order and the dataset comes out north up.
+To model the lens, load the same files with `al.Imaging.from_fits` in **PyAutoLens**:
+https://github.com/PyAutoLabs/autolens_workspace/blob/main/scripts/imaging/start_here.py.
+
+The import is guarded — **PyAutoReduce** deliberately never depends on the modeling stack, so this
 workspace works even without it installed.
 """
 try:
-    import autolens as al
+    import autoarray as aa
 except ImportError:
-    al = None
+    aa = None
     print(
-        "\nPyAutoLens is not installed, so the final loading demonstration is skipped.\n"
-        "Install it with `pip install autolens` to model this dataset.\n"
+        "\nPyAutoArray is not installed, so the final loading check is skipped.\n"
+        "Install it with `pip install autoarray` to run it.\n"
         "The reduction itself is complete — the products above are on disk."
     )
 
-if al is not None:
+if aa is not None:
     reduction = json.loads((out_dir / "reduction.json").read_text())
 
-    dataset = al.Imaging.from_fits(
+    dataset = aa.Imaging.from_fits(
         data_path=out_dir / "data.fits",
         noise_map_path=out_dir / "noise_map.fits",
         psf_path=out_dir / "psf.fits",
         pixel_scales=reduction["package"]["pixel_scale"],  # 0.05 — read from provenance, never hardcoded.
+        orientation="wcs",  # each file's WCS sets the row order: north up, east left.
     )
 
-    print("\nLoaded into PyAutoLens:")
+    print("\nLoaded north-up with PyAutoArray:")
     print(f"  shape       : {dataset.shape_native}")
     print(f"  pixel scale : {dataset.pixel_scales}")
     print(

@@ -238,7 +238,7 @@ __Modeling the Multi-Band Dataset__
 
 The `wavebands/` tree above is a ready-made multi-wavelength dataset. In **PyAutoLens**,
 each band loads as its own `al.Imaging` (with its own pixel scale and PSF), and the
-`autolens_workspace/scripts/multi_dataset/` examples show how to fit them
+`autolens_workspace/scripts/multi_dataset/` examples (https://github.com/PyAutoLabs/autolens_workspace/tree/main/scripts/multi_dataset) show how to fit them
 simultaneously — sharing the mass model across bands while letting the lens and source
 light vary with wavelength. That is the analysis COWLS ran on more than 100 lens
 candidates in these same four bands (Nightingale et al. 2025,
@@ -248,29 +248,33 @@ Remember the units caveat from `start_here.py` applies per band: every band is i
 MJy/sr, so fitted intensities are surface brightnesses, and cross-band flux ratios
 (colours) come from integrating model images and converting through each band's pixel
 solid angle.
+
+The check below loads every band with **PyAutoArray** and `orientation="wcs"`, so each band's
+WCS sets its row order and all four come out north up.
 """
 try:
-    import autolens as al
+    import autoarray as aa
 except ImportError:
-    al = None
+    aa = None
     print(
-        "PyAutoLens is not installed (pip install autolens), so the loading demo is "
+        "PyAutoArray is not installed (pip install autoarray), so the loading check is "
         "skipped — the multi-band dataset above is complete."
     )
 
-if al is not None:
+if aa is not None:
     datasets = {}
     for band in BANDS:
         band_dir = dataset_dir / "wavebands" / band
         band_record = json.loads((band_dir / "reduction.json").read_text())
-        datasets[band] = al.Imaging.from_fits(
+        datasets[band] = aa.Imaging.from_fits(
             data_path=band_dir / "data.fits",
             noise_map_path=band_dir / "noise_map.fits",
             psf_path=band_dir / "psf.fits",
             pixel_scales=band_record["package"]["pixel_scale"],
+            orientation="wcs",  # each file's WCS sets the row order: north up, east left.
         )
         print(
-            f"[{band}] loaded al.Imaging: shape {datasets[band].data.shape_native}, "
+            f"[{band}] loaded aa.Imaging north-up: shape {datasets[band].data.shape_native}, "
             f"pixel scale {datasets[band].pixel_scales}"
         )
 
