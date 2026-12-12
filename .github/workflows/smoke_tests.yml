@@ -62,7 +62,8 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
 
-      - name: Install autoreduce + plotting deps + autoarray (from source: orientation="wcs" is on PyAutoArray main only)
+      # autoarray from source: orientation="wcs" is on PyAutoArray main only.
+      - name: Install autoreduce + plotting deps + autoarray
         run: |
           pip install --upgrade pip setuptools wheel
           pip install ./PyAutoReduce matplotlib scipy
