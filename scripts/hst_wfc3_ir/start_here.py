@@ -32,7 +32,7 @@ __Contents__
 - **The Reduction:** Run the full pipeline with one function call.
 - **Provenance:** Walk the diagnostics that matter most on few-dither IR data.
 - **Plots:** Visualize the data, noise map and PSF.
-- **Load the Dataset in PyAutoLens:** Load the products as an `al.Imaging` dataset.
+- **Load the Dataset:** Load the products north up as an `aa.Imaging` dataset.
 - **Wrap Up:** Summary of the script and next steps.
 
 __A Different Detector__
@@ -283,32 +283,34 @@ plt.close(fig)
 print(f"Plot saved to: {plot_path}")
 
 """
-__Load the Dataset in PyAutoLens__
+__Load the Dataset__
 
 The IR products obey the same contract as every **PyAutoReduce** dataset — data and matching
 RMS noise in e-/s, an odd unit-normalized PSF, pixel scale in the provenance — so the load
-is identical. As everywhere, the import is guarded: **PyAutoReduce** never depends on
-**PyAutoLens**.
+is identical: **PyAutoArray** with `orientation="wcs"`, which puts north up. **PyAutoLens**
+loads the same files for modeling (see https://github.com/PyAutoLabs/autolens_workspace/tree/main/scripts/multi_dataset for fitting IR and UVIS together).
+As everywhere, the import is guarded: **PyAutoReduce** never depends on the modeling stack.
 """
 try:
-    import autolens as al
+    import autoarray as aa
 except ImportError:
-    al = None
+    aa = None
     print(
-        "PyAutoLens is not installed, so the final loading step is skipped. "
-        "Run `pip install autolens` to model this dataset — the reduction "
+        "PyAutoArray is not installed, so the final loading check is skipped. "
+        "Run `pip install autoarray` to run it — the reduction "
         "itself is complete and the FITS products are on disk."
     )
 
-if al is not None:
-    dataset = al.Imaging.from_fits(
+if aa is not None:
+    dataset = aa.Imaging.from_fits(
         data_path=out_dir / "data.fits",
         noise_map_path=out_dir / "noise_map.fits",
         psf_path=out_dir / "psf.fits",
         pixel_scales=record["package"]["pixel_scale"],
+        orientation="wcs",  # each file's WCS sets the row order: north up, east left.
     )
     print(
-        f"Loaded al.Imaging dataset: shape {dataset.data.shape_native} at "
+        f"Loaded aa.Imaging dataset north-up: shape {dataset.data.shape_native} at "
         f"{record['package']['pixel_scale']}\"/pix — pair it with the UVIS "
         "F390W dataset for multi-wavelength lens modeling "
         "(see autolens_workspace/scripts/multi_dataset)."

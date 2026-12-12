@@ -28,7 +28,7 @@ __Contents__
 - **Provenance Walk:** Read the diagnostics out of the returned record — weight uniformity, the measured noise scale, star counts.
 - **Plotting The Products:** Inspect the data, noise map and PSF with matplotlib.
 - **The SLACS Quality Bar:** Validate the reduction against the legacy SLACS dataset — including the documented ~6% flux offset and noise a few per cent above legacy.
-- **Load Into PyAutoLens:** The seam between reduction and modeling: `al.Imaging.from_fits`.
+- **Load The Dataset:** Check the products load north-up with `aa.Imaging.from_fits`, the seam to modeling.
 - **Where To Go Next:** One-paragraph routing to every instrument folder in the workspace.
 - **Wrap Up:** Summary and good places to checkout next.
 
@@ -344,36 +344,42 @@ print(
 )
 
 """
-__Load Into PyAutoLens__
+__Load The Dataset__
 
 This is the seam the whole workspace exists to serve: the four FITS files plus the pixel scale
-from the provenance are exactly the inputs `al.Imaging.from_fits` takes. The committed example
+from the provenance are exactly the inputs `Imaging.from_fits` takes. The load below uses
+**PyAutoArray**, the data-structure library underneath **PyAutoLens** and **PyAutoGalaxy**, with
+`orientation="wcs"`: each file's WCS decides the row order, so the dataset comes out north up,
+the way the modeling codes expect it. To model it, load the same files in **PyAutoLens** with
+`al.Imaging.from_fits` (see
+https://github.com/PyAutoLabs/autolens_workspace/blob/main/scripts/imaging/start_here.py). The committed example
 datasets that `autolens_workspace` models — its `imaging/data_preparation` examples spell out the
 standards (electrons/second units, centred postage stamp, RMS noise map, odd unit-normalised
 PSF) — are files produced by scripts exactly like this one.
 
 The import is guarded: **PyAutoReduce** never depends on the modeling stack, and the reduction
-above is complete whether or not **PyAutoLens** is installed.
+above is complete whether or not **PyAutoArray** is installed.
 """
 try:
-    import autolens as al
+    import autoarray as aa
 except ImportError:
-    al = None
+    aa = None
     print(
-        "PyAutoLens is not installed (pip install autolens), so the final loading step is "
+        "PyAutoArray is not installed (pip install autoarray), so the final loading check is "
         "skipped — the reduction itself is complete and the products above are ready for "
         "modeling on any machine that has it."
     )
 
-if al is not None:
-    dataset = al.Imaging.from_fits(
+if aa is not None:
+    dataset = aa.Imaging.from_fits(
         data_path=out_dir / "data.fits",
         noise_map_path=out_dir / "noise_map.fits",
         psf_path=out_dir / "psf.fits",
         pixel_scales=record["package"]["pixel_scale"],  # From provenance, never from memory.
+        orientation="wcs",  # each file's WCS sets the row order: north up, east left.
     )
     print(
-        f"Loaded {spec.name} into PyAutoLens: shape {dataset.data.shape_native}, "
+        f"Loaded {spec.name} north-up with PyAutoArray: shape {dataset.data.shape_native}, "
         f"pixel scale {dataset.pixel_scales}."
     )
     print(

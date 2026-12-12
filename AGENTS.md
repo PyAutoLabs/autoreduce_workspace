@@ -2,7 +2,7 @@
 
 This is the tutorial and example workspace for **PyAutoReduce**, a Python library that reduces raw
 archival telescope data (HST, JWST, Keck-AO, ALMA, survey cutout services) into modeling-ready
-datasets for **PyAutoLens** and **PyAutoGalaxy**. Read this file directly for the
+FITS datasets, which **PyAutoLens** and **PyAutoGalaxy** read. Read this file directly for the
 canonical, agent-agnostic instructions for this repo.
 
 ## Repository Structure
@@ -16,10 +16,8 @@ canonical, agent-agnostic instructions for this repo.
   - `hst_acs/`, `hst_wfc3_uvis/`, `hst_wfc3_ir/` — HST reductions (AstroDrizzle path).
   - `jwst_nircam/` — JWST NIRCam reductions (calwebb_image3 path; MJy/sr units).
   - `keck_nirc2/` — Keck NIRC2 LGS-AO reductions (ground-based calibrate/sky stages, native combine).
-  - `alma/` — ALMA visibility extraction (uv-plane datasets for `al.Interferometer`).
+  - `alma/` — ALMA visibility extraction (uv-plane datasets for `Interferometer.from_fits`).
   - `surveys/` — survey cutout fetching (colour context only, never modeling data).
-- `notebooks/` — Jupyter notebook versions, generated from `scripts/` at release time (do not
-  edit directly).
 - `config/` — build/CI configuration only; **PyAutoReduce** itself needs no config YAML.
 - `dataset/` — per-target `TargetSpec` YAML files only; FITS is never committed.
 - `output/`, `cache/` — reduction products and downloaded exposures (gitignored, created at runtime).
@@ -72,7 +70,8 @@ Every script is a long-form narrated tutorial in the PyAuto workspace house styl
 
 `smoke_tests.txt` is the curated smoke list. It is currently **all commented out**: every script
 needs archive network access plus a heavy dependency stack, so none run in CI smoke tests yet.
-Each commented entry cites its reason. `config/build/profile_smoke.yaml` carries only writable
+Each commented entry cites its reason. CI also runs `config/build/check_imports.py`, which fails
+if any script imports `autolens`, `autogalaxy` or `autofit` (PyAutoReduce#102). `config/build/profile_smoke.yaml` carries only writable
 cache-dir defaults; `config/build/no_run.yaml` is empty apart from its conventions.
 
 ## Bulk-edit safety
@@ -86,12 +85,15 @@ whole-file writes.
 ## Hard Boundaries
 
 - Workspace scripts consume the **public** `autoreduce` API (`TargetSpec`, `reduce_target`, the
-  documented helpers) and optionally `autolens` for loading the finished products. They **never
+  documented helpers) and optionally `autoarray` for loading the finished products. They **never
   import private `_`-prefixed autoreduce functions** — the pipeline stages are internal, and the
   step-by-step scripts teach them by reading the evidence out of `reduction.json` and the `work/`
   directory, not by calling them.
-- `autolens` imports are always guarded with `try/except ImportError` — the reduction itself
-  never depends on the modeling stack (**PyAutoReduce** never imports it either).
+- Scripts never import `autolens`, `autogalaxy` or `autofit` (`config/build/check_imports.py`
+  enforces this in CI). They may import `autoarray` to load and inspect the products, always
+  guarded with `try/except ImportError`, and load imaging with `orientation="wcs"`. The reduction
+  itself never depends on the modeling stack (**PyAutoReduce** imports none of the four). Point
+  readers to **PyAutoLens** in prose, with a link, not with an import.
 - No FITS is ever committed; `output/` and `cache/` stay out of git.
 
 ## Related Repos

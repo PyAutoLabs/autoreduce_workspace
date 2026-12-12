@@ -23,7 +23,7 @@ __Contents__
 - **reduction.json:** The provenance record, block by block.
 - **Frame Products:** The opt-in per-exposure tree — `frames/manifest.json` and per-frame product sets.
 - **The Visibility Triplet:** What the contract becomes for ALMA — three `(N_vis, 2)` arrays.
-- **Loading With PyAutoLens:** `al.Imaging.from_fits` / `al.Interferometer.from_fits`, guarded.
+- **Loading The Products:** `aa.Imaging.from_fits` with `orientation="wcs"`, guarded.
 - **Wrap Up:** Summary and good places to checkout next.
 
 __Imports__
@@ -72,7 +72,7 @@ __The Five Products__
 The contract, identical for every imaging instrument in the workspace:
 
 - `data.fits` — float32 science cutout at the modeling pixel scale, WCS intact.
-- `noise_map.fits` — the matching per-pixel RMS, correlated-noise corrected, masked pixels at 1e8.
+- `noise_map.fits` — the matching per-pixel RMS, correlated noise accounted for, masked pixels at 1e8.
 - `psf.fits` — compact (default 21x21) unit-normalised PSF for fit convolution.
 - `psf_full.fits` — extended (default 61x61) PSF carrying the wings.
 - `reduction.json` — the provenance record (whose content `reduce_target` also returns).
@@ -123,9 +123,12 @@ print(f"  Cutout centre on sky: {centre_world.to_string('decimal')} (deg)")
 """
 __noise_map.fits__
 
-The per-pixel RMS matching `data.fits` — the same shape, the same units, and already carrying the
-Casertano correlated-noise correction (the full derivation and closure checks live in
-`scripts/guides/noise_maps.py`).
+The per-pixel RMS matching `data.fits` — the same shape, the same units, and with the drizzle's
+correlated noise already accounted for. How depends on the instrument: on HST the background
+level is measured on the mosaic's own blank sky (`TargetSpec.noise_calibration="empirical"`,
+the default), and the Casertano factor R is recorded as a reference only; the Keck and JWST
+noise maps are multiplied by R. The full derivation and closure checks live in
+`scripts/guides/noise_maps.py`.
 
 The convention that saves you a mask file downstream is **masked-by-noise**: any pixel the
 pipeline rejected (an isolated dead or fully-rejected pixel in the resampled stack) is shipped
@@ -237,7 +240,7 @@ The default reduction above did not request frames, so we just report their abse
 frames_manifest = out_dir / "frames" / "manifest.json"
 if frames_manifest.exists():
     manifest = json.loads(frames_manifest.read_text())
-    print(f"Frame products present: manifest version {manifest.get('manifest_version')}")
+    print(f"Frame products present: manifest version {manifest.get('version')}")
 else:
     print("No frame products (frame_products=False for this reduction) — see individual.py scripts.")
 
@@ -256,29 +259,33 @@ well-defined, so the products are the calibrated visibilities themselves —
 Diagnostic sidecars (antennas, scans, times, frequencies per spectral window) ride along, and the
 triplet loads with `al.Interferometer.from_fits`. The `scripts/alma/` folder owns this branch.
 
-__Loading With PyAutoLens__
+__Loading The Products__
 
 The contract's whole purpose: the products load directly, with the pixel scale read from the
-provenance. The import is guarded — **PyAutoReduce** never depends on the modeling stack.
+provenance. The check below uses **PyAutoArray** with `orientation="wcs"`, so each file's WCS
+sets the row order and the dataset comes out north up. **PyAutoLens** and **PyAutoGalaxy**
+load the same files (`al.Imaging.from_fits`; see https://github.com/PyAutoLabs/autolens_workspace/blob/main/scripts/imaging/start_here.py).
+The import is guarded — **PyAutoReduce** never depends on the modeling stack.
 """
 try:
-    import autolens as al
+    import autoarray as aa
 except ImportError:
-    al = None
+    aa = None
     print(
-        "PyAutoLens is not installed (pip install autolens) — skipping the loading demo. "
+        "PyAutoArray is not installed (pip install autoarray) — skipping the loading check. "
         "The products above are complete and ready for any machine that has it."
     )
 
-if al is not None:
-    dataset = al.Imaging.from_fits(
+if aa is not None:
+    dataset = aa.Imaging.from_fits(
         data_path=out_dir / "data.fits",
         noise_map_path=out_dir / "noise_map.fits",
         psf_path=out_dir / "psf.fits",
         pixel_scales=record["package"]["pixel_scale"],
+        orientation="wcs",  # each file's WCS sets the row order: north up, east left.
     )
     print(
-        f"Loaded {TARGET} into PyAutoLens: shape {dataset.data.shape_native} at "
+        f"Loaded {TARGET} north-up with PyAutoArray: shape {dataset.data.shape_native} at "
         f"{dataset.pixel_scales} arcsec/pix — no further data preparation needed."
     )
 

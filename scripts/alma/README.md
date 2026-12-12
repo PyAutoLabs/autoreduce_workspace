@@ -10,7 +10,7 @@ Read in this order:
 1. `start_here.py` — the full branch end-to-end on the validation anchor
    G09v1.40 (project 2016.1.00282.S): why visibilities, the archive/restore
    reality, the split → extract → assemble → package chain, and the
-   **PyAutoLens** dirty-image round trip.
+   dirty-image round trip with **PyAutoArray** (the same load **PyAutoLens** uses).
 2. `step_by_step.py` — every stage by hand via the public modules: MS anatomy,
    headless modular CASA, the bandwidth-smearing budget for channel averaging,
    and the WEIGHT-column audit against the visibility scatter.

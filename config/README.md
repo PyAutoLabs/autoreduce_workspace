@@ -14,3 +14,5 @@ build and test system, not by **PyAutoReduce**:
   stacks; see `smoke_tests.txt`), this holds only writable cache-dir defaults.
 - `config/build/no_run.yaml` — scripts to skip during automated runs, with the repo's
   `# SLOW` / `# NEEDS_FIX` tagging conventions. Currently empty.
+- `config/build/check_imports.py` — run in CI; fails if any script imports `autolens`,
+  `autogalaxy` or `autofit`. Scripts may use `autoarray` to load the products.

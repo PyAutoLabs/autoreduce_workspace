@@ -34,7 +34,7 @@ __Contents__
 - **Parity Stance:** Why "close + internally consistent" is the honest bar against the bespoke COSMOS-Web team pipeline.
 - **PSF:** An empirical ePSF from mosaic field stars, and why surface-brightness units change star selection.
 - **Plots:** Inspect the data, noise map and PSF.
-- **Loading in PyAutoLens:** Load the products with `al.Imaging.from_fits`, with the MJy/sr caveat spelled out.
+- **Loading the Dataset:** Load the products north up with `aa.Imaging.from_fits`, with the MJy/sr caveat spelled out.
 - **Wrap Up:** Where to go next.
 
 __The COSMOS-Web Ring__
@@ -372,10 +372,13 @@ panel, depth structure follows the dither coverage; any isolated blanked pixels 
 masked-by-noise policy at work (bad pixels carry noise 1e8 and zeroed data, so a chi^2
 simply ignores them — no separate mask file needed downstream).
 
-__Loading in PyAutoLens__
+__Loading the Dataset__
 
-The products are designed to drop straight into `al.Imaging.from_fits`. The pixel scale
-comes from the provenance record, never from memory.
+The products are designed to drop straight into `Imaging.from_fits`. The pixel scale
+comes from the provenance record, never from memory. The check below uses **PyAutoArray**
+with `orientation="wcs"`, so each file's WCS sets the row order and north is up; to model the
+lens, load the same files with `al.Imaging.from_fits` in **PyAutoLens**:
+https://github.com/PyAutoLabs/autolens_workspace/blob/main/scripts/imaging/start_here.py.
 
 **The MJy/sr caveat, spelled out.** **PyAutoLens** is unit-agnostic: it fits whatever
 units the data arrives in, and the model's `intensity` parameters inherit those units.
@@ -392,24 +395,25 @@ With this dataset:
   *fit* is unaffected. Only the physical interpretation of intensities needs care.
 """
 try:
-    import autolens as al
+    import autoarray as aa
 except ImportError:
-    al = None
+    aa = None
     print(
-        "PyAutoLens is not installed (pip install autolens), so the final loading step "
+        "PyAutoArray is not installed (pip install autoarray), so the final loading check "
         "is skipped — the reduction itself is complete and the products above are "
         "ready for any modeling tool."
     )
 
-if al is not None:
-    dataset = al.Imaging.from_fits(
+if aa is not None:
+    dataset = aa.Imaging.from_fits(
         data_path=out_dir / "data.fits",
         noise_map_path=out_dir / "noise_map.fits",
         psf_path=out_dir / "psf.fits",
         pixel_scales=record["package"]["pixel_scale"],
+        orientation="wcs",  # each file's WCS sets the row order: north up, east left.
     )
     print(
-        f"Loaded al.Imaging: shape {dataset.data.shape_native}, "
+        f"Loaded aa.Imaging north-up: shape {dataset.data.shape_native}, "
         f"pixel scale {dataset.pixel_scales} — ready for lens modeling."
     )
 
