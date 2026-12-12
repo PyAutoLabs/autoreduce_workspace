@@ -12,7 +12,8 @@ canonical, agent-agnostic instructions for this repo.
     `TargetSpec` philosophy, a complete HST/ACS reduction of a SLACS lens, routing to every folder.
   - `guides/` — cross-instrument guides: `output_contract.py` (the four-file + `reduction.json`
     contract), `noise_maps.py` (noise recipes + the Casertano correlated-noise factor),
-    `target_spec.py` (every `TargetSpec` dial; runs offline).
+    `target_spec.py` (every `TargetSpec` dial; runs offline), `fits_contract.py` (the north-up
+    sky frame and the `orientation="wcs"` load; runs offline).
   - `hst_acs/`, `hst_wfc3_uvis/`, `hst_wfc3_ir/` — HST reductions (AstroDrizzle path).
   - `jwst_nircam/` — JWST NIRCam reductions (calwebb_image3 path; MJy/sr units).
   - `keck_nirc2/` — Keck NIRC2 LGS-AO reductions (ground-based calibrate/sky stages, native combine).
