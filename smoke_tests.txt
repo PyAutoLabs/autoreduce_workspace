@@ -4,8 +4,9 @@
 # exposures from an archive (MAST, KOA, the ALMA archive) and runs the
 # instrument's heavy reduction stack (drizzlepac, jwst, casatools). CI smoke
 # runners have neither network access to the archives nor the heavy stacks
-# installed, so NO script currently runs in smoke tests — every entry below is
-# commented out, with the blocking dependency cited per entry. The two offline
+# installed, so almost no script runs in smoke tests: every entry below is
+# commented out, with the blocking dependency cited per entry, except
+# guides/fits_contract.py, which runs offline. The two offline
 # guides (guides/target_spec.py, most of guides/noise_maps.py) are the first
 # candidates to enable once an autoreduce install lands in the smoke image.
 #
@@ -20,6 +21,9 @@
 # scripts/guides/output_contract.py        # offline, but reads output/ produced by scripts/start_here.py (clean-exits without it); needs autoreduce installed
 # scripts/guides/noise_maps.py             # offline (pure numpy/astropy demos); needs autoreduce installed — enable first
 # scripts/guides/target_spec.py            # offline (spec construction only); needs autoreduce installed — enable first
+# fits_contract.py runs offline: a synthetic known-answer plus an autoarray orientation="wcs" load;
+# its real j0252+0039_f390w check is skipped without output/ (or set AUTOREDUCE_OUTPUT_ROOT).
+scripts/guides/fits_contract.py
 
 # --- HST ACS/WFC -----------------------------------------------------------
 # scripts/hst_acs/start_here.py            # requires MAST network + CRDS sync + drizzlepac

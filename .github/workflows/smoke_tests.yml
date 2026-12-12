@@ -40,22 +40,41 @@ jobs:
             git -C PyAutoReduce checkout "$BRANCH"
           fi
 
+      # PyAutoArray (with PyAutoNerves) loads the products in
+      # scripts/guides/fits_contract.py with orientation="wcs" (R2 amended
+      # 2026-12-12: the workspace may use autoarray; the library never does).
+      # Installed from source, matching branch if it exists, because the
+      # orientation import is newer than the last PyPI release.
+      - name: Clone PyAutoNerves + PyAutoArray (matching branch if it exists)
+        run: |
+          set -e
+          BRANCH="${{ github.head_ref || github.ref_name }}"
+          for repo in PyAutoNerves PyAutoArray; do
+            git clone https://github.com/PyAutoLabs/$repo
+            if git -C $repo ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+              echo "Branch $BRANCH exists in $repo — checking it out"
+              git -C $repo checkout "$BRANCH"
+            fi
+          done
+
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
 
-      - name: Install autoreduce + plotting deps
+      - name: Install autoreduce + plotting deps + autoarray
         run: |
           pip install --upgrade pip setuptools wheel
           pip install ./PyAutoReduce matplotlib scipy
+          pip install ./PyAutoNerves ./PyAutoArray
+          python -c "import autoarray"
 
       - name: Run offline workspace scripts
         run: |
           set -e
           cd autoreduce_workspace
           export MPLCONFIGDIR=/tmp/matplotlib
-          for s in scripts/guides/target_spec.py scripts/guides/noise_maps.py scripts/hst_acs/dials.py; do
+          for s in scripts/guides/target_spec.py scripts/guides/noise_maps.py scripts/guides/fits_contract.py scripts/hst_acs/dials.py; do
             echo "::group::$s"
             python "$s"
             echo "::endgroup::"
