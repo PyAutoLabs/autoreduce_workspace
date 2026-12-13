@@ -163,10 +163,17 @@ __The Reduction__
 
 One call runs the whole pipeline: MAST query and download of the F390W `_flc` exposures, CRDS
 reference sync, alignment on the archive's Gaia-tied WCS, AstroDrizzle combination with
-cosmic-ray flagging, noise-map construction, PSF measurement from field stars, and packaging
-of the WCS-preserving cutout. The returned dictionary is the full provenance record — the same
+cosmic-ray flagging, noise-map construction, the PSF, and packaging of the WCS-preserving
+cutout. The returned dictionary is the full provenance record — the same
 content written to `reduction.json` next to the FITS products. Open `reduction.png` (one quality
 sheet) and `reduction.md` (the stage-by-stage report) in the same folder to see how it went.
+
+The mosaic PSF (`psf.fits`) is by default the STScI library PSF (`psf_backend="stdpsf"`): the
+WFC3/UVIS F390W model from STScI's PSF library, rendered at the lens position on every exposure
+and drizzled with the same settings as the data. It is not measured from this field's stars.
+Building the PSF from field stars instead is an opt-in: `psf_backend="epsf"` (photutils) or
+`"starred"`. Per-exposure frame products (`frame_products=True`) are separate: each frame's PSF
+is still built from field stars in that frame.
 """
 print(
     "Running the J0252+0039 F390W reduction. The first run downloads the "
@@ -194,7 +201,9 @@ reading on every reduction:
 - `noise.background_scale`: k, the blank-sky noise scale applied to the weight-map noise, and
   `noise.casertano_r_reference`: the Casertano R for these dials (1.5 at native scale, pixfrac
   1.0), recorded for reference.
-- `psf`: the PSF method, the number of stars used, and which drizzle pass the stars came from.
+- `psf`: the PSF method (`stdpsf` by default), the library file it used, and which drizzle
+  pass the stars that check the PSF came from. A field-star ePSF also records how many stars
+  it was built from.
 """
 print(f"n_exposures         : {record['acquire']['n_exposures']}")
 print(f"weight_uniformity   : {record['drizzle']['weight_uniformity']}")

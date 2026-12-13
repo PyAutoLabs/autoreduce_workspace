@@ -79,6 +79,7 @@ SPEC = TargetSpec(
     ra=2.012333,  # Right ascension in degrees.
     dec=-0.068944,  # Declination in degrees.
     proposal_ids=("10886",),  # The SLACS ACS program (Bolton et al. 2008).
+    keep_work=True,  # Keep work/ after the run: the noise section below reads its full mosaics.
 )
 
 """
@@ -209,6 +210,14 @@ record = reduce_target(SPEC, cache_root=CACHE_ROOT, output_root=OUTPUT_ROOT)
 
 out_dir = OUTPUT_ROOT / SPEC.name
 work_dir = out_dir / "work"
+
+"""
+`SPEC` left `final_scale` unset, so the pipeline filled in the instrument's recommended scale
+(0.05 arcsec/pix for ACS/WFC) on its own copy of the spec. The original `SPEC` still holds `None`.
+The record carries the spec the run actually used, so we read the scale from there.
+"""
+final_scale = record["target"]["final_scale"]
+print(f"final_scale used: {final_scale} arcsec/pix (source: {record['final_scale_source']})")
 
 print("Reduction complete.")
 
@@ -346,19 +355,22 @@ print(f"single_exposure_branch  : {record['drizzle']['single_exposure_branch']}"
 __Noise Construction By Hand__
 
 The noise stage is the most lensing-specific step, and its two ingredients — the science mosaic
-and the IVM weight map — persist in `work/` after the run. So rather than just describing it, we
+and the IVM weight map — stay in `work/` after the run because `SPEC` set `keep_work=True` (by
+default the pipeline deletes `work/` once a reduction succeeds). So rather than just describing it, we
 rebuild the noise-map ourselves with the same public functions the pipeline uses, and check we
 get the shipped product.
 
 The recipe (Bayer et al., https://arxiv.org/abs/1803.05952, section 3.1, with a measured
 background scale k):
 
-    sigma_i = sqrt( k^2 / W_i  +  max(N_i, 0) / t_exp )
+    sigma_i = sqrt( k^2 / W_i  +  max(N_i - S, 0) / t_exp )
 
 - `1/W_i`: the IVM weight map is an inverse *background* variance per STScI semantics
   (DrizzlePac Handbook section 3.4): read noise, dark and sky in one term.
-- `max(N_i, 0)/t_exp`: the source Poisson term from the cps image and total exposure time,
-  floored at zero.
+- `max(N_i - S, 0)/t_exp`: the source Poisson term from the cps image and total exposure time,
+  floored at zero. S is the sky level measured on the same blank-sky blocks as k. Subtracting it
+  stops a leftover sky pedestal from being counted as source flux. The record keeps the value
+  the pipeline used as `source_sky_level`.
 - `k`: drizzling shares each input pixel among neighbouring output pixels, so adjacent output
   pixels carry correlated noise and the per-pixel RMS understates the noise a chi^2 (which
   assumes independent pixels) actually sees. The default `noise_calibration="empirical"`
@@ -372,12 +384,26 @@ R, but the IVM weight already carries most of the correlation, so those maps ran
 above the measured noise. R is still computed and recorded as a reference.
 """
 mosaic_stem = f"{SPEC.name}_{SPEC.filter_name}".lower()
-sci_path = sorted(work_dir.glob(f"{mosaic_stem}*_sci.fits"))[0]
-wht_path = sorted(work_dir.glob(f"{mosaic_stem}*_wht.fits"))[0]
 
-sci = fits.getdata(sci_path).astype(float)
-wht = fits.getdata(wht_path).astype(float)
-header = fits.getheader(sci_path)
+
+def science_mosaic(suffix):
+    """The science drizzle's file; the optional star-pass drizzle shares the stem, so skip it."""
+    hits = [
+        path
+        for path in sorted(work_dir.glob(f"{mosaic_stem}*{suffix}"))
+        if "_starpass" not in path.name
+    ]
+    if len(hits) != 1:
+        raise FileNotFoundError(f"expected one {mosaic_stem}*{suffix} in {work_dir}, got {hits}")
+    return hits[0]
+
+
+sci_path = science_mosaic("_sci.fits")
+wht_path = science_mosaic("_wht.fits")
+
+sci = fits.getdata(sci_path, ext=0).astype(float)
+wht = fits.getdata(wht_path, ext=0).astype(float)
+header = fits.getheader(sci_path, ext=0)
 exptime = float(header.get("EXPTIME", header.get("TEXPTIME")))
 
 from astropy.wcs import WCS
@@ -388,20 +414,22 @@ blank_sky = measure_background_scale(
     sci=sci,  # The cps science mosaic.
     wht=wht,  # The IVM weight map.
     target_xy=(float(target_xy[0]), float(target_xy[1])),  # Lens position, excluded.
-    pixel_scale=SPEC.final_scale,  # For the 6 arcsec exclusion radius.
+    pixel_scale=final_scale,  # For the 6 arcsec exclusion radius.
 )
 k = blank_sky["background_scale"]
+sky_level = record["noise"]["source_sky_level"]  # S, the sky the pipeline took off the source term.
 
 noise_by_hand = noise_map_from(
     sci=sci,
     wht=wht,
     exptime=exptime,  # Total exposure time, for the Poisson term.
     background_scale=k,  # The measured blank-sky scale.
+    sky_level=sky_level,  # S, subtracted before the source Poisson term.
 )
 
 R = casertano_r(
     pixfrac=SPEC.final_pixfrac,  # 0.8 — the drizzle drop size.
-    scale_ratio=adapter.scale_ratio(SPEC.final_scale),  # 1.0 — output scale / native scale.
+    scale_ratio=adapter.scale_ratio(final_scale),  # 1.0 — output scale / native scale.
 )
 
 print("\n--- noise construction by hand ---")
@@ -409,6 +437,8 @@ print(f"mosaic            : {sci_path.name}")
 print(f"total exposure    : {exptime:.0f} s")
 print(f"k by hand ({blank_sky['n_blocks']} blank-sky blocks) : {k:.3f}")
 print(f"pipeline recorded k                   : {record['noise']['background_scale']:.3f}")
+print(f"sky level S by hand                   : {blank_sky['sky_level']:.5f} e-/s")
+print(f"pipeline recorded S                   : {sky_level:.5f} e-/s")
 print(f"Casertano R (p={SPEC.final_pixfrac}, s=1), reference : {R:.3f}")
 print(f"pipeline recorded R                   : {record['noise']['casertano_r_reference']:.3f}")
 
@@ -440,9 +470,10 @@ print(f"blank-sky sigma_5                           : {blank_sky['sigma_5']:.5f}
 print(f"sigma_5 / pixel RMS (blank-sky blocks)      : {blank_sky['sigma_5_over_pixel_rms']:.3f}")
 
 """
-The ratio should be 1.0000 to numerical precision: the shipped map *is* this construction. The
-last three lines are the blank-sky closure. The pixel RMS understates the noise of the
-correlated mosaic; `sigma_5` is the level the background term of the noise map is calibrated
+The ratio should print 1.0000: the shipped map *is* this construction, with the same k and S.
+The only difference is storage, since `noise_map.fits` holds 32-bit floats, so single pixels agree
+to about one part in ten million. The last three lines are the blank-sky closure. The pixel
+RMS understates the noise of the correlated mosaic; `sigma_5` is the level the background term of the noise map is calibrated
 to, and the ratio between them (about 1.4 at the SLACS settings) shows how correlated the
 drizzle left the noise.
 

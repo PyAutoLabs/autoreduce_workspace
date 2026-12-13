@@ -236,6 +236,7 @@ spec = TargetSpec(
     final_pixfrac=1.0,  # maps to resample pixfrac
     final_kernel="square",  # maps to resample kernel (the default, stated here for the mapping table)
     cutout_shape=(209, 209),  # ~12.5" at 0.06"/pixel
+    keep_work=True,  # keep work/ after the run: the noise section re-reads the full-mosaic weight map
 )
 
 print(
@@ -314,7 +315,9 @@ more. This is the price of resampling: adjacent output pixels share input flux, 
 per-pixel errors understate aperture errors by R.
 
 You can also re-derive the two mosaic diagnostics from the normalised products the
-combine stage left in the work directory — the same public helpers the pipeline calls:
+combine stage left in the work directory — the same public helpers the pipeline calls. The
+work directory is still there because `spec` set `keep_work=True`; by default the pipeline
+deletes it once a reduction succeeds.
 """
 sci = fits.getdata(out_dir / "data.fits").astype(float)
 wht_files = sorted((out_dir / "work").rglob("*_wht.fits"))

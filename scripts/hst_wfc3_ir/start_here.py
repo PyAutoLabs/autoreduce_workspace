@@ -55,8 +55,11 @@ WFC3 Data Handbook, https://hst-docs.stsci.edu/wfc3dhb, is the authoritative ref
   electrons; the drizzle stage converts. On IR, the units the lens model wants are there from
   the start.)
 
-The effective saturation full well is ~78 ke-, which feeds the PSF star selection's peak cut
-just as on the CCD channels.
+Saturation is judged differently from the CCD channels. On ACS and UVIS, PSF star selection
+drops stars whose peak count rate comes close to the full well. On IR, the ramp fit already marks
+saturated pixels in the data-quality (DQ) array: bit 256 for full-well saturation and bit 2048
+for signal already present in the zeroth read. PSF star selection on IR rejects stars that
+carry those bits and applies no peak cut.
 
 __IR Gotchas__
 
@@ -203,8 +206,15 @@ direct observations, drop the HAP `"detection"` pseudo-filter) is demonstrated i
 __The Reduction__
 
 One call, as always: MAST download of the `_flt` exposures, CRDS (`iref`) reference sync,
-alignment, AstroDrizzle onto the fine grid, noise map with the fine-grid R, PSF from field
-stars, packaging with the guards you now understand.
+alignment, AstroDrizzle onto the fine grid, noise map with the fine-grid R, the PSF, and
+packaging with the guards you now understand.
+
+The mosaic PSF (`psf.fits`) is by default the STScI library PSF (`psf_backend="stdpsf"`): the
+WFC3/IR F160W model from STScI's PSF library, rendered at the lens position on every exposure
+and drizzled with the same settings as the data. It is not measured from this field's stars.
+Building the PSF from field stars instead is an opt-in: `psf_backend="epsf"` (photutils) or
+`"starred"`. Per-exposure frame products (`frame_products=True`) are separate: each frame's PSF
+is still built from field stars in that frame.
 """
 print(
     "Running the J0252+0039 F160W IR reduction. The first run downloads the "
