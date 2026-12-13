@@ -231,9 +231,11 @@ delivered PSFs side by side on a log stretch, where core sharpness and wing beha
 visible at once.
 """
 from astropy.io import fits
+from matplotlib.patches import Patch
 
 psf_epsf = fits.getdata(out_epsf / "psf.fits").astype(float)
 
+# Each panel's backend goes in its legend; the panel title only says what is plotted.
 panels = [("photutils tier 1", psf_epsf)]
 
 if record_starred is not None:
@@ -245,14 +247,20 @@ plot_dir.mkdir(parents=True, exist_ok=True)
 
 fig, axes = plt.subplots(1, len(panels), figsize=(5.5 * len(panels), 4.5), squeeze=False)
 
-for ax, (title, psf) in zip(axes[0], panels):
+for ax, (backend, psf) in zip(axes[0], panels):
     im = ax.imshow(
         np.log10(np.clip(psf / psf.max(), 1e-6, None)), origin="lower", cmap="magma"
     )
-    ax.set_title(f"{title} (log10, peak-normalized)")
+    ax.set_title("psf.fits (log10, peak-normalized)")
+    ax.legend(
+        handles=[Patch(facecolor="none", edgecolor="none", label=backend)],
+        loc="upper right",
+        handlelength=0,
+        handletextpad=0,
+    )
     fig.colorbar(im, ax=ax, fraction=0.046)
 
-fig.suptitle("omegacen_f606w: UVIS PSF backends")
+fig.suptitle("omegacen_f606w: delivered UVIS PSFs")
 fig.tight_layout()
 
 plot_path = plot_dir / "psf_backends.png"
