@@ -290,6 +290,7 @@ RMS noise in e-/s, an odd unit-normalized PSF, pixel scale in the provenance —
 is identical: **PyAutoArray** with `orientation="wcs"`, which puts north up. **PyAutoLens**
 loads the same files for modeling (see https://github.com/PyAutoLabs/autolens_workspace/tree/main/scripts/multi_dataset for fitting IR and UVIS together).
 As everywhere, the import is guarded: **PyAutoReduce** never depends on the modeling stack.
+To see how the dataset was reduced, open `reduction.png` and `reduction.md` in its output folder.
 """
 try:
     import autoarray as aa
