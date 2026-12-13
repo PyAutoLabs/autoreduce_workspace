@@ -1,5 +1,9 @@
 # HST ACS/WFC
 
+<!-- maturity:start -->
+> Maturity: F814W mosaic — stars in research (proposed), lensing in research (proposed); F814W exposures — unresearched; "proposed" means not yet ruled by a human (see autoreduce/maturity.yaml).
+<!-- maturity:end -->
+
 The flagship folder of the workspace: ACS/WFC is **PyAutoReduce**'s reference instrument, and
 its SLACS parity reductions set the quality bar every other pipeline is described against. The
 other instrument folders teach their *deltas* relative to what is established here.

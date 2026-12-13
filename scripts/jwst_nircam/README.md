@@ -1,5 +1,9 @@
 # JWST NIRCam
 
+<!-- maturity:start -->
+> Maturity: not yet researched — the code and scripts run, but no reduction here has been checked on stars or in lensing (see autoreduce/maturity.yaml).
+<!-- maturity:end -->
+
 Reducing JWST/NIRCam imaging into modeling-ready lens datasets with **PyAutoReduce**:
 MAST level-2 `_cal` exposures (calwebb_image2 output, MJy/sr) combined through the
 official `jwst` calwebb_image3 pipeline, with noise read from the propagated ERR array

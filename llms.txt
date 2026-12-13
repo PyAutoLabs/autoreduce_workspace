@@ -30,6 +30,18 @@ If your AI can't browse GitHub, paste this entire file into the chat as context.
 - [scripts/alma/start_here.py](scripts/alma/start_here.py): ALMA entry point — calibrated measurement set to the uv-plane visibility triplet `al.Interferometer` loads.
 - [scripts/surveys/start_here.py](scripts/surveys/start_here.py): Survey-cutout entry point — Legacy Surveys / SDSS / Pan-STARRS colour context around a target (never modeling data).
 
+<!-- maturity:start -->
+Maturity of each instrument folder (generated from PyAutoReduce `autoreduce/maturity.yaml`; "proposed" means not yet ruled by a human):
+
+- scripts/hst_acs: F814W mosaic: stars in research (proposed), lensing in research (proposed); F814W exposures: unresearched
+- scripts/hst_wfc3_ir: F160W mosaic: stars failed (proposed), lensing failed (proposed); F160W exposures: stars in research (proposed), lensing in research (proposed)
+- scripts/hst_wfc3_uvis: Unresearched
+- scripts/jwst_nircam: Unresearched
+- scripts/keck_nirc2: Unresearched
+- scripts/alma: Unresearched
+- scripts/surveys: Unresearched
+<!-- maturity:end -->
+
 ## I want to…
 
 - **Understand the output products (`data.fits` / `noise_map.fits` / `psf.fits` / `psf_full.fits` / `reduction.json`)** → [scripts/guides/output_contract.py](scripts/guides/output_contract.py): The contract in depth — headers/WCS/units, the masked-by-noise convention, psf vs psf_full, frame products, the visibility triplet, block-by-block `reduction.json`.

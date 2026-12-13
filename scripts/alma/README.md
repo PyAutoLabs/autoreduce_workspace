@@ -1,5 +1,9 @@
 # ALMA — uv-plane visibility reduction
 
+<!-- maturity:start -->
+> Maturity: not yet researched — the code and scripts run, but no reduction here has been checked on stars or in lensing (see autoreduce/maturity.yaml).
+<!-- maturity:end -->
+
 The visibility domain: calibrated ALMA measurement sets in, the
 `al.Interferometer.from_fits` triplet (`data.fits` / `uv_wavelengths.fits` /
 `noise_map.fits`, each `(Nvis, 2)`) out. No image is ever made — lens modeling

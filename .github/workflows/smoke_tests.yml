@@ -69,6 +69,12 @@ jobs:
           pip install ./PyAutoReduce matplotlib scipy
           pip install ./PyAutoNerves ./PyAutoArray
 
+      # The README Status column, instrument-folder banners and llms.txt
+      # maturity lines are generated from PyAutoReduce's
+      # autoreduce/maturity.yaml (PyAutoReduce#106); fail on hand edits or drift.
+      - name: Check maturity surfaces match the record
+        run: python autoreduce_workspace/tools/maturity_surfaces.py --check
+
       # Rule R2 (PyAutoReduce#102): scripts may use autoarray to load the
       # products, never autolens, autogalaxy or autofit.
       - name: Check no modelling imports

@@ -1,5 +1,9 @@
 # Surveys — ground-based colour-context cutouts
 
+<!-- maturity:start -->
+> Maturity: not yet researched — the code and scripts run, but no reduction here has been checked on stars or in lensing (see autoreduce/maturity.yaml).
+<!-- maturity:end -->
+
 The cutout domain: fetch + package postage stamps from public survey cutout
 services, **never reduce**. These are colour/context images for lens fields —
 especially ALMA targets with no optical counterpart in their modeling data —
