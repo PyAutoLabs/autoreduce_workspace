@@ -4,8 +4,10 @@ PSF: HST WFC3/UVIS
 
 This script builds the WFC3/UVIS point spread function on a genuinely star-rich field — a
 pointing in the globular cluster Omega Centauri — and compares **PyAutoReduce**'s two
-empirical PSF backends head to head: the default photutils effective-PSF builder and the
-STARRED joint-reconstruction backend.
+empirical PSF backends head to head: the photutils effective-PSF builder (route A,
+`psf_backend="epsf"`) and the STARRED joint-reconstruction backend. Both are chosen
+explicitly: the HST default is the STScI library PSF (`psf_backend="stdpsf"`, see
+`hst_acs/dials.py`), which needs no field stars.
 
 Why a star cluster, in a workspace about lensing? Because PSF validation needs *stars*, and
 lens fields rarely provide them. In extragalactic fields most "point sources" that survive a
@@ -27,7 +29,7 @@ __Contents__
 - **Paths:** Anchor every path to the workspace root, absolutely.
 - **Target Spec:** Omega Cen F606W — a clean 6x60s dithered visit.
 - **Star Selection in a Crowded Field:** What the selection cuts do when stars are everywhere.
-- **The Default Backend:** Reduce with the photutils ePSF (tier 1).
+- **The Route A Backend:** Reduce with the photutils ePSF (tier 1).
 - **The STARRED Backend:** Reduce again with `psf_backend="starred"` (tier 1b).
 - **The Head To Head:** The validated comparison numbers and what they mean.
 - **Diagnostics and Plots:** Read the psf provenance block and visualize both PSFs.
@@ -59,7 +61,7 @@ the field's own stars, which bakes the observation's actual focus in automatical
 
 The two backends this script compares implement that empirical philosophy differently:
 
-- **photutils ePSFBuilder** (tier 1, the default;
+- **photutils ePSFBuilder** (tier 1, route A;
   https://photutils.readthedocs.io/en/stable/user_guide/epsf.html) — the open-source
   Anderson & King iterative ePSF construction.
 - **STARRED** (tier 1b, opt-in) — JAX-based joint PSF reconstruction from several stars with
@@ -115,6 +117,7 @@ spec = TargetSpec(
     proposal_ids=("15733",),   # Pin to one clean 6x60s dithered visit.
     final_scale=0.0396,        # Native-scale output (UVIS adapter recommendation).
     final_pixfrac=1.0,         # 6-dither visit -> full drop for guaranteed coverage.
+    psf_backend="epsf",        # Route A (the HST default is "stdpsf", the library PSF).
     cutout_shape=(401, 401),   # ~16": a rich isolated-star sample for the PSF build.
 )
 
@@ -136,9 +139,9 @@ the UVIS full well at ~63 ke- and 60s exposures, any star peaking above roughly
 well-exposed stars — fewer than you might expect from a cluster field, and exactly the ones
 you want.
 
-__The Default Backend__
+__The Route A Backend__
 
-First, the tier-1 reduction with the default `psf_backend="epsf"` (photutils). One recorded
+First, the tier-1 reduction with `psf_backend="epsf"` (photutils), set on the spec above. One recorded
 finding from validating this exact field is worth knowing: the photutils builder can fail on
 the extended 61x61 `psf_full` product here — background over-subtraction leaves the faint
 ePSF wings slightly negative, and the builder rejects the non-positive flux — while the
@@ -215,7 +218,7 @@ The validated comparison on this exact field found:
 
 The regime rule **PyAutoReduce** draws from this (and from the matching JWST comparison):
 STARRED wins on *well-sampled* data — and UVIS F606W at native scale is well-sampled — while
-photutils remains the safe default and wins on undersampled data (e.g. NIRCam SW), where
+photutils remains the safe choice and wins on undersampled data (e.g. NIRCam SW), where
 STARRED's own diagnostics flag the regime (it warns below a sampling FWHM of ~1.6 pixels).
 Neither backend is "better"; the sampling regime decides, and the diagnostics recorded in
 `reduction.json` tell you which regime you are in.

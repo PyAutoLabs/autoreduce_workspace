@@ -86,9 +86,11 @@ spec = TargetSpec(
     # PSF:
     psf_shape=(21, 21),             # Compact convolution kernel; must be odd.
     psf_full_shape=(61, 61),        # Extended wings product; must be odd.
-    psf_backend="epsf",             # Mosaic-path back-end: "epsf" (photutils), "starred"
-                                    # (super-sampled ePSF; the [starred] extra) or "stdpsf"
-                                    # (HST: the STScI library PSF drizzled like the data).
+    psf_backend=None,               # Mosaic-path PSF route. None (default) = the instrument's
+                                    # default: "stdpsf" on HST (the STScI library PSF drizzled
+                                    # like the data), "epsf" elsewhere. "epsf" (route A, ePSF
+                                    # from the field's stars; opt-in on HST) or "starred"
+                                    # (super-sampled ePSF; the [starred] extra).
     psf_star_pass="auto",           # Which drizzle pass feeds star finding: "auto" (no extra cost),
                                     # "science" (pin to shipped mosaic), "no_cr" (dedicated
                                     # CR-flag-ignoring second drizzle; HST opt-in).

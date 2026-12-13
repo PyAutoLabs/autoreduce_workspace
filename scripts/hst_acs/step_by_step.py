@@ -448,15 +448,18 @@ drizzle left the noise.
 
 __The PSF Stage__
 
-After the noise, the pipeline builds the PSF: field stars are selected on the mosaic
-(unsaturated, uncrowded, away from edges and the target itself), and an effective PSF is built
-from them following Anderson & King 2000 (PASP 112, 1360) via `photutils.EPSFBuilder`. The
-delivered kernel honours the drizzled-PSF invariant — it is measured on the same
-kernel/pixfrac/scale/orientation as the science mosaic.
+After the noise, the pipeline builds the PSF. Field stars are selected on the mosaic
+(unsaturated, uncrowded, away from edges and the target itself). On HST the default PSF
+(`psf_backend="stdpsf"`) is the STScI library ePSF (Anderson & King 2000, PASP 112, 1360 lineage):
+each exposure's focus is fitted on half of those stars, the PSF is rendered at the lens on every
+exposure and drizzled like the data. With `psf_backend="epsf"` (route A) the effective PSF is
+instead built from the stars themselves via `photutils.EPSFBuilder`. Either way the delivered
+kernel honours the drizzled-PSF invariant — it is made on the same kernel/pixfrac/scale/orientation
+as the science mosaic.
 """
 print("\n--- psf block (summary) ---")
 print(f"method           : {record['psf']['method']}")
-print(f"n_stars_used     : {record['psf']['n_stars_used']}")
+print(f"n_stars_used     : {record['psf'].get('n_stars_used')}  (route A only)")
 print(f"fwhm_pix         : {record['psf']['fwhm_pix']:.2f}")
 print(f"star_source_pass : {record['psf']['star_source_pass']}")
 
