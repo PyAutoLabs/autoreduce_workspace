@@ -30,6 +30,7 @@ __Contents__
 - **Final Kernel:** The drop shape — square default, and what the alternatives buy you.
 - **What The Literature Chose:** SLACS V, SLACS IX, SL2S and Bayer et al. disagree — a field guide.
 - **Cosmic-Ray Strategy:** `driz_cr` median flagging, its failure mode on lens cores, and the deepCR opt-in.
+- **The Library PSF:** `psf_backend="stdpsf"`, the STScI library PSF drizzled with these same dials.
 - **Decision Guidance:** A short flowchart for choosing dials on a new target.
 - **A Second Reduction (Optional):** Re-reduce SLACS J0008-0004 at a different pixfrac and compare.
 - **Wrap Up:** Where to go next.
@@ -257,6 +258,40 @@ deliberately gated on a human-reviewed SLACS validation, not on this workspace. 
 tell-tale flux depression at the lens centre in the difference between a driz_cr and a no-CR
 star-pass mosaic (`psf.py` shows how to make one).
 
+__The Library PSF__
+
+The dials above shape the PSF as much as the data, which is why the default PSF is built from
+stars on the drizzled mosaic itself. A star-poor field (a typical SLACS snapshot) has too few
+stars for that, and **PyAutoReduce** then stops rather than build a PSF from galaxies.
+
+`psf_backend="stdpsf"` is the alternative. It takes Jay Anderson's STScI library PSF for the
+detector and filter (the HST1PASS STDPSF grids; on ACS/WFC the focus-diverse STDPBF grid),
+evaluates it at the lens on every chip of every exposure, and on ACS fits each exposure's focus
+on half of the field's stars, keeping the other half unseen for the held-out star test. It then
+draws the PSF into blank copies of the exposures and drizzles them with exactly the dials you
+chose here, so the PSF carries the same pixfrac, scale and kernel as the data. `psf.fits` is
+centred on the mosaic pixel nearest the lens.
+
+The library file is downloaded once from STScI into the exposure cache (`<cache>/stdpsf_lib`), or
+read from the directory named by the `AUTOREDUCE_STDPSF_DIR` environment variable. With
+`AUTOREDUCE_OFFLINE=1` and no copy, the reduction stops and names the file to fetch; it never
+switches to another PSF without saying so. `reduction.json["psf"]` records the library file and
+its checksum, the focus fitted for each exposure and the drizzle keywords used.
+
+The default PSF is unchanged. Choosing the library PSF is one keyword (nothing runs here):
+"""
+
+spec_library_psf = TargetSpec(
+    name="slacs0008-0004_stdpsf",
+    ra=2.012333,  # SDSS J0008-0004 (SLACS)
+    dec=-0.068944,
+    proposal_ids=("10886",),
+    psf_backend="stdpsf",  # the STScI library PSF, drizzled with this target's dials
+)
+print(f"\nLibrary-PSF spec: psf_backend={spec_library_psf.psf_backend!r}, "
+      f"pixfrac={spec_library_psf.final_pixfrac}, kernel={spec_library_psf.final_kernel!r}")
+
+"""
 __Decision Guidance__
 
 A short field guide, dial by dial, for a new galaxy-scale lens target on ACS:
