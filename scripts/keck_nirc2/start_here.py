@@ -33,7 +33,7 @@ __Contents__
 - **Noise Closure:** Check the noise map against the blank-sky scatter of the mosaic itself.
 - **PSF Candidates:** Every PSF-star epoch ships as a candidate, and the PSF is provisional by contract.
 - **Plots:** Visualize the data, noise map and PSF.
-- **Loading The Dataset:** Load the products north up with `aa.Imaging.from_fits`.
+- **Loading The Dataset:** Load the products with `aa.Imaging.from_fits` in the detector orientation (NIRC2 mosaics are not north up yet).
 - **The Plate-Scale Caveat:** The narrow-camera plate scale in the adapter is under revision — correct it at load time.
 - **Open Items:** What this pipeline honestly does not do yet.
 - **Wrap Up:** Summary and where to go next.
@@ -381,11 +381,23 @@ noise, candidate PSFs) exists to keep that signal trustworthy.
 __Loading The Dataset__
 
 The products load directly into **PyAutoLens** — that is the whole point of the output
-contract. The check below loads them with **PyAutoArray**, the data layer of **PyAutoLens**,
-with `orientation="wcs"` so each file's WCS sets the row order and north is up; to model the
-lens, load the same files with `al.Imaging.from_fits` (https://github.com/PyAutoLabs/autolens_workspace/blob/main/scripts/imaging/start_here.py).
+contract. The check below loads them with **PyAutoArray**, the data layer of **PyAutoLens**;
+to model the lens, load the same files with `al.Imaging.from_fits` (https://github.com/PyAutoLabs/autolens_workspace/blob/main/scripts/imaging/start_here.py).
 The import is guarded so this reduction script stands alone if **PyAutoArray** is not
 installed.
+
+**Warning: NIRC2 mosaics are not north up yet.** The `data.fits` header carries a north-up,
+east-left WCS, but the pixels keep the detector orientation: the rotator angle is not applied,
+and `CRVAL` is placed at the grid centre by assumption. `orientation="wcs"` would accept the
+file and treat it as north up when it is not, so position angles (shear, subhalo positions,
+comparisons with other instruments) would be wrong by the uncorrected rotation. The reduction
+says so itself: `reduction.json` records `sky_frame.conforms: false` with a caveat.
+
+So the check below reads `sky_frame.conforms` and loads with the default
+`orientation="native"` (the rows as on disk, in the detector frame) whenever it is false. Only a
+conforming product is loaded with `orientation="wcs"`. The fix (resample north up by the rotator
+angle) is tracked in PyAutoMind as "PyAutoReduce: Keck NIRC2 mosaics are not north-up although
+their header says so"; see `scripts/guides/fits_contract.py` (Known Deviations).
 
 __The Plate-Scale Caveat__
 
@@ -414,15 +426,27 @@ except ImportError:
         "is skipped — the reduction itself is complete and the products are on disk."
     )
 
+sky_frame = record_from_disk.get("sky_frame", {})
+north_up = bool(sky_frame.get("conforms", False))
+
+if not north_up:
+    print(
+        "WARNING: this NIRC2 mosaic is NOT north up. Its header WCS says north up, east left, "
+        "but the pixels keep the detector orientation (sky_frame.conforms is false: "
+        f"{sky_frame.get('caveat', 'no caveat recorded')}). Loading it in the detector "
+        "orientation; do not read position angles off it as sky directions."
+    )
+
 if aa is not None:
     dataset = aa.Imaging.from_fits(
         data_path=out_dir / "data.fits",  # the drizzled K' cutout, e-/s.
         noise_map_path=out_dir / "noise_map.fits",  # matching RMS map (already x R).
         psf_path=out_dir / "psf.fits",  # the sharpest tier-A candidate — provisional, see psf.py.
         pixel_scales=pixel_scale_true,  # the plate-scale-corrected value, NOT the packaged one.
-        orientation="wcs",  # each file's WCS sets the row order: north up, east left.
+        orientation="wcs" if north_up else "native",  # detector orientation until the NIRC2 north-up fix lands.
     )
-    print(f"Loaded aa.Imaging north-up with shape {dataset.data.shape_native} at {pixel_scale_true:.6f}\"/pixel.")
+    frame = "north up" if north_up else "in the detector orientation (not north up)"
+    print(f"Loaded aa.Imaging {frame} with shape {dataset.data.shape_native} at {pixel_scale_true:.6f}\"/pixel.")
 
 """
 For real modeling of this system the SHARP practice is to fit at 20 mas via 2x2 binning
@@ -439,9 +463,10 @@ Honesty about what this path does not do yet, so you are never surprised:
   The ~39-frame science stack dilutes CRs by the weight sum and the bad-pixel policy covers
   the cutout, but a median/blot-style rejection is the principled fix and remains open.
   (Single-frame PSF epochs are protected instead by the sharpness vetting — see `psf.py`.)
-- **Detector-frame orientation**: the output WCS is TAN at the target with the detector's
-  orientation — there is no north-up resampling yet; rotator-angle handling awaits the
-  astrometric-parity validation.
+- **Detector-frame orientation**: the pixels keep the detector orientation, although the
+  header WCS is labelled north up, east left — there is no north-up resampling yet
+  (rotator-angle handling awaits the astrometric-parity validation), so the products are
+  loaded with `orientation="native"` above, never `orientation="wcs"`.
 - **Plate scale**: as above — corrected at load, adapter fix pending.
 
 __Wrap Up__

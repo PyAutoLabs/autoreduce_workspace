@@ -75,6 +75,12 @@ jobs:
       - name: Check maturity surfaces match the record
         run: python autoreduce_workspace/tools/maturity_surfaces.py --check
 
+      # Deleted row, duplicate row and duplicate marker block must all fail --check.
+      - name: Test the maturity surfaces tool
+        run: |
+          pip install pytest
+          python -m pytest autoreduce_workspace/tools -q
+
       # Rule R2 (PyAutoReduce#102): scripts may use autoarray to load the
       # products, never autolens, autogalaxy or autofit.
       - name: Check no modelling imports
