@@ -249,10 +249,11 @@ print(f"Blank-sky sigma_5: {blank_sky['sigma_5']:.3e} e-/s over {blank_sky['n_bl
 print(f"sigma_5 / pixel RMS: {blank_sky['sigma_5_over_pixel_rms']:.3f}")
 
 """
-The PSF block records how the PSF was built: the method (the default is a photutils effective PSF
-in the Anderson & King 2000 lineage, built from stars in the mosaic itself), how many stars
-survived selection and fitting, and which drizzle pass fed the star finding (`star_source_pass` —
-see `scripts/hst_acs/psf.py` for why that is a dial at all).
+The PSF block records how the PSF was built: the method (on HST the default is `stdpsf`, the
+STScI library PSF in the Anderson & King 2000 lineage, rendered at the lens on every exposure and
+drizzled like the data), the library file and its checksum, the focus fitted per exposure, and
+the star selection the focus fit and the star tests used (`psf_backend="epsf"` instead builds the
+PSF from stars in the mosaic itself; see `scripts/hst_acs/psf.py`).
 """
 print(json.dumps(record["psf"], indent=2))
 

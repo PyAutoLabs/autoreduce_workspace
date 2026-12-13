@@ -14,8 +14,12 @@ lesson wholesale.
 This script is the full ACS PSF story: where the effective-PSF idea comes from, how stars are
 selected, which drizzle pass they are measured on (and the dial that controls it), the STARRED
 alternative backend and the regimes where it wins and loses, what happens on star-poor fields
-(an honest hard stop, currently), the model-PSF literature **PyAutoReduce** does *not* yet wrap,
-and the diagnostics that let you judge every shipped kernel.
+(route A stops; the library PSF does not need the stars), the model-PSF literature behind the
+library PSF, and the diagnostics that let you judge every shipped kernel.
+
+The HST default mosaic PSF is the STScI library PSF (`psf_backend="stdpsf"`, see `dials.py`).
+This script is about route A, the ePSF built from the field's own stars (`psf_backend="epsf"`),
+which it selects explicitly.
 
 It runs the SLACS anchor up to three times (default pass, `no_cr` star pass, and — if the
 optional extra is installed — the STARRED backend), sharing one exposure cache throughout. Warm
@@ -28,11 +32,11 @@ __Contents__
 - **Why PSF Errors Bias Lens Models:** Structured residuals at arcs; fake or masked substructure.
 - **The ePSF Lineage:** Anderson & King 2000 to `photutils.EPSFBuilder`.
 - **Star Selection:** The cuts, their defaults, and why they are not TargetSpec dials.
-- **The Default Run:** Tier-1 ePSF on the SLACS anchor.
+- **The Route A Run:** Tier-1 ePSF on the SLACS anchor.
 - **The Star Pass Dial:** `psf_star_pass` — "auto", "science", "no_cr", and the 344-to-599 story.
 - **STARRED (Tier 1b):** The super-sampled backend, its regimes, and its validation numbers.
-- **The Star-Poor Hard Stop:** Tier 2 is a stub — honesty about what cannot ship yet.
-- **Model PSFs In The Literature:** TinyTim and focus-diverse ePSF libraries, as context.
+- **Star-Poor Fields:** Route A stops; the library PSF (the HST default) does not need the stars.
+- **Model PSFs In The Literature:** TinyTim and focus-diverse ePSF libraries.
 - **Quality Diagnostics:** fwhm_pix, n_stars_used, moment FWHM — and the FWHM-definition wart.
 - **The Drizzled-PSF Invariant:** Why the delivered PSF matches the mosaic geometry, always.
 - **psf.fits vs psf_full.fits:** The compact kernel and the wings.
@@ -73,6 +77,7 @@ SPEC = TargetSpec(
     ra=2.012333,  # Right ascension in degrees.
     dec=-0.068944,  # Declination in degrees.
     proposal_ids=("10886",),  # The SLACS ACS program.
+    psf_backend="epsf",  # Route A (the HST default is "stdpsf", the STScI library PSF).
 )
 
 """
@@ -133,19 +138,19 @@ the peak cap at 70% of the ~80,000 e- ACS full well); crowded stars carry neighb
 the model; edge stars have truncated extraction windows; and the target itself — the lens galaxy
 — must never contaminate its own PSF.
 
-__The Default Run__
+__The Route A Run__
 
-Run the reference reduction and read its PSF provenance.
+Run the reference reduction with route A and read its PSF provenance.
 """
 print(
     "\n"
-    "Run 1/2: default PSF configuration.\n"
+    "Run 1/2: route A PSF configuration.\n"
     "Warm cache: a few minutes. Cold cache: adds the ~0.5 GB MAST download.\n"
 )
 
 record_auto = reduce_target(SPEC, cache_root=CACHE_ROOT, output_root=OUTPUT_ROOT / "auto")
 
-print("\n--- psf block, default run ---")
+print("\n--- psf block, route A run ---")
 print(json.dumps(record_auto["psf"], indent=2))
 
 """
@@ -246,25 +251,24 @@ else:
     )
 
 """
-__The Star-Poor Hard Stop__
+__Star-Poor Fields__
 
-Honesty section. SLACS-like fields — an isolated elliptical in a snapshot pointing — are often
-*star-poor*: fewer than the 8 usable stars Tier 1 needs. The designed answer is a Tier-2 *model*
-PSF (a focus-diverse ePSF grid or TinyTim raytrace, drizzled through the same footprint as the
-science frames). **That tier is currently a stub**: requesting it raises
-`ModelPSFUnavailableError` unconditionally. A star-poor ACS field therefore cannot ship a PSF
-today — the reduction stops loudly rather than delivering a kernel it cannot stand behind, and
-the frame products (`individual.py`) record `method: "none"` per star-poor frame for the same
-reason.
+SLACS-like fields — an isolated elliptical in a snapshot pointing — are often *star-poor*: fewer
+than the 8 usable stars route A needs. Route A then stops loudly rather than deliver a kernel it
+cannot stand behind.
 
-If you hit this: try `psf_star_pass="no_cr"` first (it exists exactly to rescue marginal
-fields), then STARRED (robust at low star counts on well-sampled data). If both fail, the field
-genuinely lacks the stars, and you should treat any externally-sourced PSF with the suspicion
-this script's opening section motivates.
+The HST default does not have this problem. `psf_backend="stdpsf"` (tier 2) evaluates the STScI
+focus-diverse library PSF at the lens on every exposure, fits each exposure's focus on whatever
+stars there are, and drizzles it through the same footprint as the science frames (see
+`dials.py`). The frame products (`individual.py`) still record `method: "none"` per star-poor
+frame: the library PSF is not wired into the per-frame products yet.
+
+If you want route A on a marginal field: try `psf_star_pass="no_cr"` first (it exists exactly to
+rescue marginal fields), then STARRED (robust at low star counts on well-sampled data).
 
 __Model PSFs In The Literature__
 
-Context for what the Tier-2 stub will eventually wrap — literature, not implemented capability:
+The literature behind tier 2:
 
 - **TinyTim** (Krist 1995; Krist, Hook & Stoehr 2011, Proc. SPIE 8127): the classical HST
   optical raytrace model. SLACS itself used it — Bolton et al. 2008 (SLACS V,
@@ -384,8 +388,9 @@ __Wrap Up__
 The PSF story in one paragraph: empirical ePSFs from carefully-selected field stars, measured on
 the least-CR-damaged drizzle pass available (a recorded, dialable choice), on the exact geometry
 of the science mosaic; a super-sampled STARRED alternative for well-sampled or crowded fields; a
-loud hard stop — not a degraded kernel — where stars are insufficient; and diagnostics with
-every dataset so none of this is taken on faith.
+loud hard stop — not a degraded kernel — where stars are insufficient, with the STScI library
+PSF (the HST default) for those fields; and diagnostics with every dataset so none of this is
+taken on faith.
 
 The following locations of the workspace are good places to checkout next:
 

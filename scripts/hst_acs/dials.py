@@ -30,6 +30,7 @@ __Contents__
 - **Final Kernel:** The drop shape — square default, and what the alternatives buy you.
 - **What The Literature Chose:** SLACS V, SLACS IX, SL2S and Bayer et al. disagree — a field guide.
 - **Cosmic-Ray Strategy:** `driz_cr` median flagging, its failure mode on lens cores, and the deepCR opt-in.
+- **The Library PSF:** the default HST PSF (`psf_backend="stdpsf"`), drizzled with these same dials.
 - **Decision Guidance:** A short flowchart for choosing dials on a new target.
 - **A Second Reduction (Optional):** Re-reduce SLACS J0008-0004 at a different pixfrac and compare.
 - **Wrap Up:** Where to go next.
@@ -257,6 +258,50 @@ deliberately gated on a human-reviewed SLACS validation, not on this workspace. 
 tell-tale flux depression at the lens centre in the difference between a driz_cr and a no-CR
 star-pass mosaic (`psf.py` shows how to make one).
 
+__The Library PSF__
+
+The dials above shape the PSF as much as the data, so the PSF must be drizzled exactly like the
+science mosaic. On HST the default PSF (`psf_backend` left at None, which resolves to "stdpsf")
+does this with a library PSF. It takes Jay Anderson's STScI library PSF for the
+detector and filter (the HST1PASS STDPSF grids; on ACS/WFC the focus-diverse STDPBF grid),
+evaluates it at the lens on every chip of every exposure, and on ACS fits each exposure's focus
+on half of the field's stars, keeping the other half unseen for the held-out star test. It then
+draws the PSF into blank copies of the exposures and drizzles them with exactly the dials you
+chose here, so the PSF carries the same pixfrac, scale and kernel as the data. `psf.fits` is
+centred on the mosaic pixel nearest the lens. It needs no stars on the lens field beyond the
+handful that fit the ACS focus, so star-poor SLACS snapshots get a PSF too.
+
+`psf_backend="epsf"` (route A) is the opt-in alternative: the ePSF built from the field's own
+stars on the drizzled mosaic (`psf.py` tells that story). On a star-poor field it stops rather
+than build a PSF from galaxies. This choice was ruled on 2026-12-13 from a three-lens witness
+(PyAutoReduce `docs/maturity/psf_default_hst.md`): the library PSF matched the science projects'
+own library-PSF numbers and beat route A on held-out stars.
+
+The library file is downloaded once from STScI into the exposure cache (`<cache>/stdpsf_lib`), or
+read from the directory named by the `AUTOREDUCE_STDPSF_DIR` environment variable. With
+`AUTOREDUCE_OFFLINE=1` and no copy, the reduction stops and names the file to fetch; it never
+switches to another PSF without saying so. `reduction.json["psf"]` records the library file and
+its checksum, the focus fitted for each exposure and the drizzle keywords used, and
+`psf_backend_source` says whether the route was the instrument default or your choice.
+
+Choosing route A instead is one keyword (nothing runs here):
+"""
+
+from autoreduce import instruments
+
+spec_route_a = TargetSpec(
+    name="slacs0008-0004_epsf",
+    ra=2.012333,  # SDSS J0008-0004 (SLACS)
+    dec=-0.068944,
+    proposal_ids=("10886",),
+    psf_backend="epsf",  # route A: the ePSF from the field's own stars
+)
+default_spec, source = TargetSpec(name="x", ra=2.012333, dec=-0.068944).resolve_psf_backend(
+    instruments.get("acs_wfc"))
+print(f"\nDefault ACS PSF route: {default_spec.psf_backend!r} (from the {source}); "
+      f"route-A spec: psf_backend={spec_route_a.psf_backend!r}")
+
+"""
 __Decision Guidance__
 
 A short field guide, dial by dial, for a new galaxy-scale lens target on ACS:

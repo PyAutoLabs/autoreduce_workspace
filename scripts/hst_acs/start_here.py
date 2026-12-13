@@ -32,7 +32,7 @@ __Contents__
 - **The Drizzle Convention:** Why the mosaic is 0.05"/pixel, north-up, in electrons per second.
 - **Provenance Walk:** Reading the diagnostics every reduction reports.
 - **The Noise Recipe:** The RMS map and the Casertano correlated-noise factor R.
-- **The PSF:** The empirical ePSF shipped with the dataset (full story in `psf.py`).
+- **The PSF:** The STScI library PSF shipped with the dataset (route A, the field-star ePSF, in `psf.py`).
 - **Output Products:** The four FITS files plus `reduction.json` on disk.
 - **Plots:** Inspect the data, noise-map and PSF with matplotlib.
 - **Load The Dataset:** The dataset loads directly, north up, via `aa.Imaging.from_fits`.
@@ -110,7 +110,8 @@ change (see `dials.py` for the trade study):
 - `final_scale=0.05`, `final_pixfrac=0.8`, `final_kernel="square"` — the drizzle geometry.
 - `cutout_shape=(281, 281)` — a 281x281 pixel cutout, ~14" across at 0.05"/pixel.
 - `psf_shape=(21, 21)`, `psf_full_shape=(61, 61)` — the compact and extended PSF kernels.
-- `cr_method="driz_cr"`, `psf_star_pass="auto"`, `psf_backend="epsf"` — cosmic-ray and PSF policy.
+- `cr_method="driz_cr"`, `psf_star_pass="auto"`, `psf_backend=None` — cosmic-ray and PSF policy
+  (`None` resolves to the HST default, `"stdpsf"`, the STScI library PSF).
 
 Because `TargetSpec` is a frozen dataclass, variants are made with `dataclasses.replace(SPEC,
 ...)` — you will see that idiom throughout this folder.
@@ -195,7 +196,8 @@ print(f"exposures combined       : {record['drizzle']['n_exposures']}")
 print(f"weight uniformity        : {wht_diag['wht_rms_over_median']:.3f} "
       f"(limit {wht_diag['limit']}, acceptable={wht_diag['acceptable']})")
 print(f"correlated noise factor R: {record['drizzle']['correlated_noise_factor']:.3f}")
-print(f"PSF stars used           : {record['psf']['n_stars_used']}")
+print(f"PSF route                : {record['psf']['method']} "
+      f"(library file {(record['psf'].get('library') or {}).get('file')})")
 print(f"PSF star source pass     : {record['psf']['star_source_pass']}")
 
 """
@@ -210,8 +212,10 @@ Reading these:
   a reference value; the default noise map does not multiply by it (next section). At the SLACS
   geometry (pixfrac 0.8, output scale = native scale) R = 1.364.
 
-- **`n_stars_used` / `star_source_pass`** — how many field stars built the PSF, and which drizzle
-  pass they were measured on. `psf.py` explains why that second entry exists.
+- **PSF route / `star_source_pass`** — which PSF was built (`stdpsf`, the STScI library PSF, by
+  default on HST; `reduction.md` lists the library file and the focus fitted per exposure), and
+  which drizzle pass the field stars were measured on. `psf.py` explains why that second entry
+  exists.
 
 __The Noise Recipe__
 
@@ -246,10 +250,13 @@ print("empirical sky RMS (e-/s):", f"{record['noise']['empirical_background_rms'
 """
 __The PSF__
 
-The dataset ships with an empirical PSF built from field stars in the mosaic — an "effective PSF"
-(ePSF) in the lineage of Anderson & King 2000 (PASP 112, 1360,
-https://ui.adsabs.harvard.edu/abs/2000PASP..112.1360A), constructed with `photutils`'s
-`EPSFBuilder` (https://photutils.readthedocs.io/en/stable/user_guide/epsf.html).
+The dataset ships with the STScI library PSF (`psf_backend="stdpsf"`, the HST default): Jay
+Anderson's empirical "effective PSF" (ePSF) grid for ACS/WFC F814W, in the lineage of Anderson &
+King 2000 (PASP 112, 1360, https://ui.adsabs.harvard.edu/abs/2000PASP..112.1360A), with each
+exposure's focus fitted on the field's stars, rendered at the lens on every exposure and drizzled
+like the data. The alternative, `psf_backend="epsf"` (route A), builds the ePSF from field stars
+in the mosaic with `photutils`'s `EPSFBuilder`
+(https://photutils.readthedocs.io/en/stable/user_guide/epsf.html); `psf.py` tells that story.
 
 The one invariant, whatever construction method is used: **the delivered PSF is the drizzled
 PSF** — measured at the same kernel, pixfrac, scale and orientation as the science mosaic, so it
