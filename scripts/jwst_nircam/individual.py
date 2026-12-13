@@ -36,7 +36,7 @@ __Contents__
 - **Registration Residuals and the Reliability Flag:** The edge-of-detector story and the honest null.
 - **Per-Frame PSFs and the STPSF Fallback:** Tier-1 ePSF per frame, Tier 2b when stars run out.
 - **Frame-Level Caveats:** The artifacts that arrive unmitigated.
-- **Loading a Frame:** Each frame pair is a native-scale `aa.Imaging`, loaded north up.
+- **Loading a Frame:** Each frame pair is a native-scale `aa.Imaging` in the detector frame; its WCS says where the sky is.
 - **Wrap Up:** Where to go next.
 
 __Imports__
@@ -278,8 +278,14 @@ Each frame folder is itself a valid imaging dataset at the native pixel scale �
 `data.fits` + `noise_map.fits` (+ `psf.fits` where viable). Joint fitting then means
 one `Analysis` per frame, summed — with the mass model shared and, if the registration
 residuals warrant, per-frame offsets free (in **PyAutoLens**, which loads each frame with
-`al.Imaging.from_fits`). The check below loads one frame with **PyAutoArray** and
-`orientation="wcs"`, so the frame's own WCS sets the row order.
+`al.Imaging.from_fits`). The check below loads one frame with **PyAutoArray**.
+
+A frame is **not** north up. It stays in the detector frame, rotated by the telescope roll,
+because rotating it would resample it and undo the point of frame products. So it is loaded with
+the default `orientation="native"` (the rows as on disk); `orientation="wcs"` refuses a rotated
+frame. Where the sky is comes from the registration the frame declares instead: the frame's own
+header WCS, and `target_pixel` in the manifest. The check prints both, and the angle of the
+frame's +y axis east of north (0 degrees would be north up).
 """
 try:
     import autoarray as aa
@@ -300,12 +306,20 @@ if aa is not None:
             noise_map_path=frame_dir / "noise_map.fits",
             psf_path=frame_dir / "psf.fits",
             pixel_scales=manifest["native_scale"],  # native pixels — no resampling anywhere
-            orientation="wcs",  # each file's WCS sets the row order: north up, east left.
+            orientation="native",  # detector frame: rows as on disk, never "wcs" for a frame product.
         )
         print(
-            f"Loaded frame {entry['dir']} north-up as aa.Imaging: shape "
+            f"Loaded frame {entry['dir']} in the detector frame as aa.Imaging: shape "
             f"{frame_dataset.data.shape_native} at {manifest['native_scale']}\"/pixel."
         )
+
+        from astropy.wcs import WCS
+
+        frame_wcs = WCS(fits.getheader(frame_dir / "data.fits")).celestial
+        jacobian = frame_wcs.pixel_scale_matrix * 3600.0  # [[east/dx, east/dy], [north/dx, north/dy]], arcsec/px
+        y_axis_pa = np.degrees(np.arctan2(jacobian[0, 1], jacobian[1, 1]))
+        print(f"target_pixel (x, y) from the manifest: {entry.get('target_pixel')}")
+        print(f"frame +y axis points {y_axis_pa:.2f} deg east of north (header WCS); not north up.")
 
 """
 Finally, a look at the frames themselves — the same ring, once per exposure, each at

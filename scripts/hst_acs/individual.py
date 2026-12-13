@@ -43,7 +43,7 @@ __Contents__
 - **Per-Frame PSFs:** Native ePSFs per chip, and the honest star-poor outcome.
 - **The Frame-Combined Mosaic PSF:** `psf_from_frames` and the drop-convolution combine.
 - **Registration Residuals:** Measured frame-to-frame alignment, and its reliability flag.
-- **Load A Frame:** Each frame pair loads at native scale, north up.
+- **Load A Frame:** Each frame pair loads at native scale in the detector frame; its WCS says where the sky is.
 - **Wrap Up:** Where to go next in the workspace.
 
 __Imports__
@@ -355,8 +355,16 @@ __Load A Frame__
 
 Each frame pair loads as an imaging dataset at the native pixel scale from the manifest — and,
 because of the masked-by-noise convention, needs no mask file for its DQ/CR/off-chip pixels.
-The check uses **PyAutoArray** with `orientation="wcs"`, so the frame's own WCS sets the row
-order; **PyAutoLens** loads the same files with `al.Imaging.from_fits`.
+**PyAutoLens** loads the same files with `al.Imaging.from_fits`.
+
+A frame is **not** north up. It stays in the detector frame: rotated by the telescope roll and
+the chip's orientation, exactly as the exposure was taken, because rotating it would resample
+it and undo the point of frame products. So it is loaded with the default
+`orientation="native"` (the rows as on disk); `orientation="wcs"` refuses a rotated frame. Where
+the sky is comes from the registration the frame declares instead: the frame's own header WCS,
+and `target_pixel` in the manifest (the target projected through the full distortion model).
+The check below reads both, and the angle of the frame's +y axis east of north (0 degrees would
+be north up).
 """
 try:
     import autoarray as aa
@@ -375,10 +383,18 @@ if aa is not None:
         noise_map_path=frame_dir / "noise_map.fits",
         psf_path=frame_dir / "psf.fits" if (frame_dir / "psf.fits").exists() else None,
         pixel_scales=manifest["native_scale"],  # Native ACS pixels — 0.05"/pix, from the manifest.
-        orientation="wcs",  # each file's WCS sets the row order: north up, east left.
+        orientation="native",  # detector frame: rows as on disk, never "wcs" for a frame product.
     )
-    print(f"\nLoaded frame {entry['dir']} north-up with PyAutoArray: shape {dataset.shape_native} "
-          f"at {dataset.pixel_scales} arcsec/pix.")
+    print(f"\nLoaded frame {entry['dir']} in the detector frame with PyAutoArray: shape "
+          f"{dataset.shape_native} at {dataset.pixel_scales} arcsec/pix.")
+
+    from astropy.wcs import WCS
+
+    frame_wcs = WCS(fits.getheader(frame_dir / "data.fits")).celestial
+    jacobian = frame_wcs.pixel_scale_matrix * 3600.0  # [[east/dx, east/dy], [north/dx, north/dy]], arcsec/px
+    y_axis_pa = np.degrees(np.arctan2(jacobian[0, 1], jacobian[1, 1]))
+    print(f"target_pixel (x, y) from the manifest: {entry['target_pixel']}")
+    print(f"frame +y axis points {y_axis_pa:.2f} deg east of north (header WCS); not north up.")
     print(
         "Fit all frames simultaneously by creating one analysis per frame and summing the\n"
         "likelihoods — see the autolens_workspace multi-dataset examples for the pattern."
