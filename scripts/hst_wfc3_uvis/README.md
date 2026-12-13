@@ -1,5 +1,9 @@
 # hst_wfc3_uvis
 
+<!-- maturity:start -->
+> Maturity: not yet researched — the code and scripts run, but no reduction here has been checked on stars or in lensing (see autoreduce/maturity.yaml).
+<!-- maturity:end -->
+
 HST WFC3/UVIS reductions — the blue/optical CCD channel, taught as a *delta* against the
 ACS/WFC reference (`scripts/hst_acs/`): same `_flc`/AstroDrizzle machinery, with `calwf3`,
 `iref` references, the 0.0396"/pixel native scale, post-flash and a 63 ke- full well as the

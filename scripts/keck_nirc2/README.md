@@ -1,5 +1,9 @@
 # Keck NIRC2 AO
 
+<!-- maturity:start -->
+> Maturity: not yet researched — the code and scripts run, but no reduction here has been checked on stars or in lensing (see autoreduce/maturity.yaml).
+<!-- maturity:end -->
+
 Reducing Keck II NIRC2 laser-guide-star AO imaging — the first ground-based path, where
 calibration, sky subtraction and registration are the pipeline's own job. The validation
 anchor is B1938+666, the SHARP Einstein ring in which Vegetti et al. 2012 detected a

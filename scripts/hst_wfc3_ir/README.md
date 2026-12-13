@@ -1,5 +1,9 @@
 # hst_wfc3_ir
 
+<!-- maturity:start -->
+> Maturity: F160W mosaic — stars failed, lensing failed; F160W exposures — stars in research, lensing in research (see autoreduce/maturity.yaml).
+<!-- maturity:end -->
+
 HST WFC3/IR reductions — the infrared HgCdTe channel, which rewrites the CCD rules: no
 shutter, MULTIACCUM up-the-ramp readout with per-exposure cosmic-ray rejection, `_flt`
 products already in e-/s, no CTE correction at all, and 0.128"/pixel undersampling that

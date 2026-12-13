@@ -16,15 +16,17 @@ You can read the examples without running them. Running a reduction requires the
 
 Examples live in `scripts/`, grouped by instrument.
 
-| I want to… | Start here |
-|---|---|
-| Reduce Hubble ACS imaging | [HST ACS](https://github.com/PyAutoLabs/autoreduce_workspace/tree/main/scripts/hst_acs) |
-| Reduce Hubble WFC3 ultraviolet or visible imaging | [HST WFC3 UVIS](https://github.com/PyAutoLabs/autoreduce_workspace/tree/main/scripts/hst_wfc3_uvis) |
-| Reduce Hubble WFC3 infrared imaging | [HST WFC3 IR](https://github.com/PyAutoLabs/autoreduce_workspace/tree/main/scripts/hst_wfc3_ir) |
-| Reduce James Webb NIRCam imaging | [JWST NIRCam](https://github.com/PyAutoLabs/autoreduce_workspace/tree/main/scripts/jwst_nircam) |
-| Reduce Keck adaptive-optics imaging | [Keck NIRC2](https://github.com/PyAutoLabs/autoreduce_workspace/tree/main/scripts/keck_nirc2) |
-| Prepare ALMA interferometer data | [ALMA](https://github.com/PyAutoLabs/autoreduce_workspace/tree/main/scripts/alma) |
-| Download survey images for visual context | [Survey cutouts](https://github.com/PyAutoLabs/autoreduce_workspace/tree/main/scripts/surveys) |
+<!-- maturity:start -->
+| I want to… | Start here | Status |
+|---|---|---|
+| Reduce Hubble ACS imaging | [HST ACS](https://github.com/PyAutoLabs/autoreduce_workspace/tree/main/scripts/hst_acs) | F814W mosaic: stars in research, lensing in research; F814W exposures: unresearched |
+| Reduce Hubble WFC3 ultraviolet or visible imaging | [HST WFC3 UVIS](https://github.com/PyAutoLabs/autoreduce_workspace/tree/main/scripts/hst_wfc3_uvis) | Unresearched |
+| Reduce Hubble WFC3 infrared imaging | [HST WFC3 IR](https://github.com/PyAutoLabs/autoreduce_workspace/tree/main/scripts/hst_wfc3_ir) | F160W mosaic: stars failed, lensing failed; F160W exposures: stars in research, lensing in research |
+| Reduce James Webb NIRCam imaging | [JWST NIRCam](https://github.com/PyAutoLabs/autoreduce_workspace/tree/main/scripts/jwst_nircam) | Unresearched |
+| Reduce Keck adaptive-optics imaging | [Keck NIRC2](https://github.com/PyAutoLabs/autoreduce_workspace/tree/main/scripts/keck_nirc2) | Unresearched |
+| Prepare ALMA interferometer data | [ALMA](https://github.com/PyAutoLabs/autoreduce_workspace/tree/main/scripts/alma) | Unresearched |
+| Download survey images for visual context | [Survey cutouts](https://github.com/PyAutoLabs/autoreduce_workspace/tree/main/scripts/surveys) | Unresearched |
+<!-- maturity:end -->
 
 Each instrument folder has a README explaining its examples. Reduced datasets are written to `output/`; downloaded exposures and reference files are stored in `cache/`.
 
