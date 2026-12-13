@@ -269,7 +269,9 @@ print(f"Reduction complete. Products in: {out_dir}")
 __Provenance__
 
 `reduce_target` returns the full `reduction.json` record — every decision the pipeline made,
-so the reduction can be audited (and re-derived) later. The highlights for a Keck run:
+so the reduction can be audited (and re-derived) later. The same folder holds `reduction.png` (one
+quality sheet) and `reduction.md` (the stage-by-stage report) to read it by eye. The highlights
+for a Keck run:
 """
 print(f"Frames combined:        {record['drizzle']['n_exposures']}")
 print(f"Total exposure time:    {record['drizzle']['total_exptime']:.0f} s")

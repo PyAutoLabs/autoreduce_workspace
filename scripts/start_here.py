@@ -23,7 +23,7 @@ __Contents__
 - **Imports:** Import **PyAutoReduce** and the plotting libraries.
 - **Paths:** Anchor the cache and output directories to the workspace root with absolute paths.
 - **Target Spec:** Declare the SLACS J0008-0004 reduction, dial by dial.
-- **The Output Contract:** The four FITS products plus `reduction.json` that every reduction emits.
+- **The Output Contract:** The four FITS products plus `reduction.json` that every reduction emits, and the two files to open.
 - **Run The Reduction:** One function call: acquire, align, drizzle, noise, PSF, package.
 - **Provenance Walk:** Read the diagnostics out of the returned record — weight uniformity, the measured noise scale, star counts.
 - **Plotting The Products:** Inspect the data, noise map and PSF with matplotlib.
@@ -172,6 +172,9 @@ what `al.Imaging.from_fits` consumes:
 - `psf_full.fits` — an extended (61x61) PSF carrying the wings, for science that needs them.
 - `reduction.json` — the full provenance record: which exposures, which dials, every diagnostic,
   and the software versions that produced the dataset.
+
+To see how a dataset was reduced and how good its PSF is on stars, open just two files in the same
+folder: `reduction.png` (one quality sheet) and `reduction.md` (the stage-by-stage report).
 
 The guide `scripts/guides/output_contract.py` walks this contract file by file and
 `reduction.json` block by block — read it after this script.

@@ -3,9 +3,11 @@
 Cross-instrument guides: the concepts every reduction in this workspace shares, independent of
 which telescope the data came from. Read them after `scripts/start_here.py`, in this order:
 
-- `output_contract.py` — the five products every reduction emits (`data.fits`, `noise_map.fits`,
-  `psf.fits`, `psf_full.fits`, `reduction.json`) in depth: headers, units, the masked-by-noise
-  convention, frame products, the ALMA visibility triplet, and loading into **PyAutoLens**. Runs
+- `output_contract.py` — what a reduced dataset folder holds: the two files to open,
+  `reduction.png` and `reduction.md`, then the products (`data.fits`, `noise_map.fits`,
+  `psf.fits`, `psf_full.fits`, `weight.fits`, `reduction.json`) in depth: headers, units, the
+  masked-by-noise convention, `work/` and `keep_work`, regenerating the pair with
+  `autoreduce.report`, frame products, the ALMA visibility triplet, and loading into **PyAutoLens**. Runs
   offline on the output of `scripts/start_here.py` (clean-exits with a message if that hasn't
   run yet).
 - `noise_maps.py` — the noise story: the per-domain recipes, the Casertano correlated-noise

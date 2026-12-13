@@ -197,7 +197,8 @@ Everything happens in the single call below. Internally it runs, in order:
 3. **noise** — read the resampled ERR array and apply the correlated-noise correction.
 4. **psf** — find stars on the mosaic and build an empirical ePSF.
 5. **package** — cut out the target region, apply the bad-pixel policy, write the four
-   FITS products plus `reduction.json`.
+   FITS products plus `reduction.json`, then `reduction.png` (one quality sheet) and
+   `reduction.md` (the stage-by-stage report), the two files to open.
 """
 print(
     f"""

@@ -34,7 +34,9 @@ Survey cutouts provide visual context around a target; they are not prepared for
 
 ## Understand Your Results
 
-For imaging reductions, the main outputs are a science image, a noise map and a point spread function (PSF), which describes how the telescope blurs the image. A reduction record stores the settings and processing details.
+Each reduced dataset folder has two files for you to open: `reduction.png`, one sheet of pictures showing the data, noise, PSF and how well the PSF fits stars, and `reduction.md`, a written report of how the dataset was reduced, starting with how far this kind of reduction has been proven. If a dataset was reduced before these files existed, `autoreduce.report(path)` writes them.
+
+For imaging reductions, the files a model loads are a science image, a noise map and a point spread function (PSF), which describes how the telescope blurs the image. A reduction record, `reduction.json`, stores every setting and processing detail.
 
 The [output guide](https://github.com/PyAutoLabs/autoreduce_workspace/blob/main/scripts/guides/output_contract.py) explains these files, the different outputs for individual exposures and interferometer data, and how to load them for modeling.
 

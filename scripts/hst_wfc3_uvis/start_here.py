@@ -165,7 +165,8 @@ One call runs the whole pipeline: MAST query and download of the F390W `_flc` ex
 reference sync, alignment on the archive's Gaia-tied WCS, AstroDrizzle combination with
 cosmic-ray flagging, noise-map construction, PSF measurement from field stars, and packaging
 of the WCS-preserving cutout. The returned dictionary is the full provenance record — the same
-content written to `reduction.json` next to the FITS products.
+content written to `reduction.json` next to the FITS products. Open `reduction.png` (one quality
+sheet) and `reduction.md` (the stage-by-stage report) in the same folder to see how it went.
 """
 print(
     "Running the J0252+0039 F390W reduction. The first run downloads the "

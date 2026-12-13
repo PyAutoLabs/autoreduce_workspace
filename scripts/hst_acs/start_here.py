@@ -280,6 +280,9 @@ The products on disk are the exact input set **PyAutoLens** loads:
   envelope.
 
 All kernels are odd-shaped, centred and unit-normalised — the **PyAutoLens** input standards.
+
+For people rather than code, the folder also holds `reduction.png` (one quality sheet) and
+`reduction.md` (the stage-by-stage report): open these two to see how the dataset was reduced.
 """
 out_dir = OUTPUT_ROOT / SPEC.name
 
