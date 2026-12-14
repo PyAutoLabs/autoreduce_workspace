@@ -218,17 +218,19 @@ and everything within 15 arcsec of the target masked. The manifest entry records
 it used (`n_sky_pixels`) and the method (`sky_method`). The values are in the chip's own units
 (electrons for ACS), before the frame is divided by the exposure time.
 
-The `MDRIZSKY` keyword in each chip header is recorded too (`mdrizsky`), but it is not the sky.
-It was written by MAST's own processing, not by this reduction. For WFC3/IR, MAST uses
-`skymethod="match"`, which stores only each exposure's offset from the faintest exposure: on
-slacs1430+4105 F160W that is 0.00 to 0.10 e-/s, against a measured sky of 0.44 to 0.54 e-/s.
-Subtracting it would leave about 0.45 e-/s of sky in every frame.
+The `MDRIZSKY` keyword in each chip header is recorded too (`mdrizsky`). After the science
+drizzle it holds the sky that drizzle subtracted: the global minimum over the exposures plus
+that exposure's match offset. On slacs1430+4105 F160W that is 0.45 to 0.54 e-/s, close to the
+measured sky. Before any drizzle the keyword holds MAST's own value, and for WFC3/IR MAST uses
+`skymethod="match"`, which stores only each exposure's offset from the faintest one (0.00 to
+0.10 e-/s there). Subtracting that would leave about 0.45 e-/s of sky in every frame, so the
+frame products measure the sky on the chip and never rely on the keyword.
 """
 print("\n--- sky (first frame) ---")
 print(f"sky_measured   : {entry['sky_measured']} +- {entry['sky_scatter']} "
       f"from {entry['n_sky_pixels']} pixels")
 print(f"sky_subtracted : {entry['sky_subtracted']}")
-print(f"MDRIZSKY       : {entry['mdrizsky']} (as MAST wrote it; not the sky)")
+print(f"MDRIZSKY       : {entry['mdrizsky']} (the science drizzle's sky; recorded, not used)")
 
 """
 __deepCR Masks__

@@ -284,7 +284,7 @@ exactly produced this dataset?" question:
 - **`acquire`** — which exposures, from where: proposal/exposure identities and `n_exposures`.
   An audit of the stack starts by checking nothing unexpected joined it. For HST, each chip in
   `exposure_facts` also records the sky measured on it (`sky_measured`, `sky_scatter`) beside
-  the header's `MDRIZSKY`, which MAST wrote and which is not the sky.
+  the header's `MDRIZSKY`, which by then holds the sky the science drizzle subtracted.
 - **`align`** — the astrometric story. The HST pipeline trusts the archive's Gaia-tied a-priori
   WCS and *records* the cross-correlation evidence for that trust rather than silently
   re-registering.
