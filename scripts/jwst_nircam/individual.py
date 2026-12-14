@@ -359,7 +359,7 @@ noise with no Casertano R anywhere, because nothing was resampled.
 The following locations of the workspace are good places to checkout next:
 
 - `scripts/jwst_nircam/psf.py`: the PSF tiers behind the per-frame kernels.
-- `scripts/hst_acs/individual.py`: the HST frame-products sibling — any-bit DQ policy, deepCR, MDRIZSKY.
+- `scripts/hst_acs/individual.py`: the HST frame-products sibling — any-bit DQ policy, deepCR, and the sky measured on each chip.
 - `scripts/jwst_nircam/step_by_step.py`: where the `_crf` files come from in the image3 chain.
 - `scripts/guides/noise_maps.py`: why uncorrelated frame noise makes the joint likelihood exact.
 

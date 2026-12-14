@@ -282,7 +282,9 @@ exactly produced this dataset?" question:
   reduction; this block is the reduction's definition.
 - **`instrument`** — the adapter key (here `acs_wfc`).
 - **`acquire`** — which exposures, from where: proposal/exposure identities and `n_exposures`.
-  An audit of the stack starts by checking nothing unexpected joined it.
+  An audit of the stack starts by checking nothing unexpected joined it. For HST, each chip in
+  `exposure_facts` also records the sky measured on it (`sky_measured`, `sky_scatter`) beside
+  the header's `MDRIZSKY`, which MAST wrote and which is not the sky.
 - **`align`** — the astrometric story. The HST pipeline trusts the archive's Gaia-tied a-priori
   WCS and *records* the cross-correlation evidence for that trust rather than silently
   re-registering.
