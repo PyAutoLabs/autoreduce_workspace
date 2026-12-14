@@ -370,8 +370,8 @@ because of the masked-by-noise convention, needs no mask file for its DQ/CR/off-
 
 A frame is **not** north up. It stays in the detector frame: rotated by the telescope roll and
 the chip's orientation, exactly as the exposure was taken, because rotating it would resample
-it and undo the point of frame products. So it is loaded with the default
-`orientation="native"` (the rows as on disk); `orientation="wcs"` refuses a rotated frame. Where
+it and undo the point of frame products. So it is loaded with an explicit
+`orientation="native"` (the rows as on disk); the default `orientation="wcs"` refuses a rotated frame. Where
 the sky is comes from the registration the frame declares instead: the frame's own header WCS,
 and `target_pixel` in the manifest (the target projected through the full distortion model).
 The check below reads both, and the angle of the frame's +y axis east of north (0 degrees would

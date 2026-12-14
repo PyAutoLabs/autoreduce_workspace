@@ -406,7 +406,7 @@ if aa is not None:
         noise_map_path=out_dir / "noise_map.fits",
         psf_path=out_dir / "psf.fits",
         pixel_scales=record["package"]["pixel_scale"],
-        orientation="wcs",  # each file's WCS sets the row order: north up, east left.
+        orientation="wcs",  # north up: the default, kept explicit for the "native" config option.
     )
     print(
         f"Loaded {TARGET} north-up with PyAutoArray: shape {dataset.data.shape_native} at "

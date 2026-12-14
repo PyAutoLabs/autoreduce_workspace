@@ -7,12 +7,13 @@ guess. `data.fits` and `noise_map.fits` are **north up, east left**. RA decrease
 columns, so +x is west. Dec increases up the rows on disk, so row 0 is the south edge. The WCS is
 complete and unrotated: CD1_1 < 0, CD2_2 > 0, and no off-diagonal terms. Both files carry the
 same WCS. This guide shows the contract, the `reduction.json` block that records it, and the
-**PyAutoArray** import that reads it, `aa.Imaging.from_fits(..., orientation="wcs")`.
+**PyAutoArray** load that reads it, `aa.Imaging.from_fits(..., orientation="wcs")`. That north-up
+load has been **PyAutoArray**'s default since 2026.12.14.1.
 
 The contract is written down in **PyAutoReduce**'s `docs/design/fits_contract.md`. It is the
-producer side of the north-up imaging epic, whose `orientation="wcs"` import resolves the frame
-from the WCS and refuses any file it cannot place: a rotated WCS, east-positive columns, or no WCS
-at all.
+producer side of the north-up imaging epic, whose default `orientation="wcs"` load resolves the
+frame from the WCS and refuses any file it cannot place: a rotated WCS, east-positive columns, or
+no WCS at all.
 
 This script runs offline. The first half builds a small synthetic product with the same cutout
 writer the pipeline uses, so it always runs. The second half loads a real reduction,
@@ -24,7 +25,7 @@ __Contents__
 - **The Contract:** What each product promises about its frame.
 - **A Synthetic Product:** A star at a known RA/Dec, cut and written exactly as the pipeline does.
 - **Frame Facts:** The `sky_frame` block of `reduction.json`.
-- **Loading North Up:** `orientation="wcs"` puts the star where the sky says, to a fraction of a pixel.
+- **Loading North Up:** The default `orientation="wcs"` load puts the star where the sky says.
 - **The PYROWS Card:** Why **PyAutoReduce** never writes it.
 - **A Real Reduction:** The same load on `j0252+0039_f390w`, recovering a compact source to within a pixel.
 - **Frame Products:** Per-exposure products are in the detector frame; how they declare it.
@@ -77,8 +78,9 @@ For every imaging reduction (HST ACS, WFC3/UVIS, WFC3/IR, JWST NIRCam):
 - `BUNIT` gives the units: electrons/second for HST and Keck, MJy/sr for JWST.
   `reduction.json` records the pixel scale.
 - `psf.fits` and `psf_full.fits` are kernels, not sky images, so they carry no WCS. Their rows and
-  columns run the same way as `data.fits`. When **PyAutoArray** loads with `orientation="wcs"`,
-  a companion file with no WCS follows the data's row order, which is right for them.
+  columns run the same way as `data.fits`. Inside `aa.Imaging.from_fits`, a companion file with
+  no WCS follows the data's row order, which is right for them. A kernel loaded on its own has no
+  WCS and no `PYROWS` card, so the default load refuses it: pass `orientation="native"`.
 
 AstroDrizzle gets this frame from `final_rot=0`, and the JWST resample step from `rotation=0`.
 The package stage then cuts both products from that one grid.
@@ -157,11 +159,17 @@ assert facts["orientation"] == "north_up_east_left" and facts["conforms"]
 """
 __Loading North Up__
 
-`aa.Imaging.from_fits(..., orientation="wcs")` reads the WCS, checks that it is unrotated and
-east-left, and flips the rows so that memory row 0 is north. In **PyAutoArray**'s north-up frame,
-+y is north and +x is west, so the star sits at `(y, x) = (north, -east)` arcsec from the target.
-The default `orientation="native"` keeps the rows as they are on disk, which puts the star south
-of the target. That is the mirror image the contract exists to prevent.
+North up is **PyAutoArray**'s default `.fits` load. `aa.Imaging.from_fits` reads the WCS, checks
+that it is unrotated and east-left, and flips the rows so that memory row 0 is north. In
+**PyAutoArray**'s north-up frame, +y is north and +x is west, so the star sits at
+`(y, x) = (north, -east)` arcsec from the target.
+
+The load below still passes `orientation="wcs"`. It is the default, kept explicit so the script
+also works if your config sets `fits: default_orientation: native`.
+
+`orientation="native"` is the escape hatch. It keeps the rows as they are on disk, which puts
+the star south of the target. That is the mirror image the contract exists to prevent, so use it
+only for files that are not north up, such as frame products and Keck/NIRC2 mosaics.
 """
 
 
@@ -191,7 +199,7 @@ else:
         data_path=GUIDE_DIR / "data.fits",
         noise_map_path=GUIDE_DIR / "noise_map.fits",
         pixel_scales=pixel_scale,
-        orientation="wcs",
+        orientation="wcs",  # north up: the default, kept explicit for the "native" config option.
     )
     print("sky frame:", imaging.data.header.sky_frame)
     peak_y, peak_x = light_peak_yx(imaging.data, pixel_scale)
@@ -242,7 +250,7 @@ else:
         noise_map_path=real_dir / "noise_map.fits",
         psf_path=real_dir / "psf.fits",
         pixel_scales=scale,
-        orientation="wcs",
+        orientation="wcs",  # north up: the default, kept explicit for the "native" config option.
     )
     target = SkyCoord(ra_target, dec_target, unit="deg")
     e_off, n_off = target.spherical_offsets_to(SkyCoord(SOURCE_RA, SOURCE_DEC, unit="deg"))
@@ -268,8 +276,8 @@ __Frame Products__
 
 With `frame_products=True`, a reduction also writes per-exposure products under `frames/`.
 These stay in the **detector frame**: rotated, possibly flipped, and with non-square pixels
-(WFC3/IR is 0.1357 x 0.1214 arcsec). They are never loaded with `orientation="wcs"`, which would
-refuse them. Each frame declares its frame in two places:
+(WFC3/IR is 0.1357 x 0.1214 arcsec). The default `orientation="wcs"` load refuses them, so load
+one with an explicit `orientation="native"`. Each frame declares its frame in two places:
 
 - the header WCS of each frame cutout (the exposure's SIP WCS);
 - `frames/manifest.json`, through `target_pixel`. From the joint-inversion epic's phase 1c it
@@ -321,8 +329,8 @@ expected failures:
   not applied to them). Their header WCS is rotated to match, using the position angle from the
   header rotator keywords, which is not yet checked against astrometry. `CRVAL` is placed at the
   grid centre by assumption. When the position angle cannot be derived, the products carry no
-  sky WCS at all. Either way `orientation="wcs"` refuses them, so load them with
-  `orientation="native"`. Their `reduction.json` records `conforms: false` and where the
+  sky WCS at all. Either way the default `orientation="wcs"` load refuses them, so load them
+  with an explicit `orientation="native"`. Their `reduction.json` records `conforms: false` and where the
   position angle came from.
 - **SDSS survey cutouts** pass through the SDSS frame's scan-aligned, rotated WCS. **PyAutoArray**
   refuses them, which is correct. Survey cutouts are colour context, never modelling data.
@@ -330,7 +338,9 @@ expected failures:
 __Wrap Up__
 
 - Imaging products are north up and east left, with one complete, unrotated WCS shared across
-  `data.fits` and `noise_map.fits`. Load them with `orientation="wcs"`.
+  `data.fits` and `noise_map.fits`. They load north up by default (`orientation="wcs"`).
+- `orientation="native"` keeps the rows as on disk. Use it for frame products, Keck/NIRC2
+  mosaics and standalone PSF kernels.
 - `reduction.json` records the frame under `sky_frame`, including a `conforms` verdict.
 - **PyAutoReduce** never writes `PYROWS`.
 - Frame products stay in the detector frame and declare it through the header WCS and the frames

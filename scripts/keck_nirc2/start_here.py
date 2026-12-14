@@ -393,12 +393,12 @@ the rotator angle is not applied to them. The `data.fits` header WCS says so hon
 rotated by the sky position angle taken from the header rotator keywords (ROTPOSN, INSTANGL
 and the narrow-camera offset), which is the published convention but is not yet checked
 against astrometry here. `CRVAL` is placed at the grid centre by assumption. If the position
-angle cannot be derived, the products ship with no sky WCS at all. Either way
+angle cannot be derived, the products ship with no sky WCS at all. Either way the default
 `orientation="wcs"` refuses the file rather than treat it as north up. The reduction says so
 itself: `reduction.json` records `sky_frame.conforms: false`, the position-angle source and a
 caveat.
 
-So the check below reads `sky_frame.conforms` and loads with the default
+So the check below reads `sky_frame.conforms` and loads with an explicit
 `orientation="native"` (the rows as on disk, in the detector frame) whenever it is false. Only a
 conforming product is loaded with `orientation="wcs"`. The fix (resample north up by the rotator
 angle) is tracked in PyAutoMind as "PyAutoReduce: Keck NIRC2 mosaics are not north-up although

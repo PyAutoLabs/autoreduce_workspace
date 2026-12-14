@@ -379,7 +379,7 @@ if aa is not None:
         noise_map_path=out_dir / "noise_map.fits",
         psf_path=out_dir / "psf.fits",
         pixel_scales=reduction["package"]["pixel_scale"],  # 0.05 — read from provenance, never hardcoded.
-        orientation="wcs",  # each file's WCS sets the row order: north up, east left.
+        orientation="wcs",  # north up: the default, kept explicit for the "native" config option.
     )
 
     print("\nLoaded north-up with PyAutoArray:")
