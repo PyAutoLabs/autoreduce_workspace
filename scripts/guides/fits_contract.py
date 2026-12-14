@@ -317,11 +317,13 @@ __Known Deviations__
 Two products do not meet the contract yet. The library's conformance test marks both as strict
 expected failures:
 
-- **Keck/NIRC2 mosaics** have a north-up WCS header, but their pixels are still in the detector
-  orientation (the rotator angle is not applied), and `CRVAL` is placed at the grid centre by
-  assumption. `orientation="wcs"` would accept them, wrongly. Their `reduction.json` records
-  `pixels_follow_wcs: false` and `conforms: false`. Do not load them with `orientation="wcs"`
-  until this is fixed.
+- **Keck/NIRC2 mosaics** keep their pixels in the detector orientation (the rotator angle is
+  not applied to them). Their header WCS is rotated to match, using the position angle from the
+  header rotator keywords, which is not yet checked against astrometry. `CRVAL` is placed at the
+  grid centre by assumption. When the position angle cannot be derived, the products carry no
+  sky WCS at all. Either way `orientation="wcs"` refuses them, so load them with
+  `orientation="native"`. Their `reduction.json` records `conforms: false` and where the
+  position angle came from.
 - **SDSS survey cutouts** pass through the SDSS frame's scan-aligned, rotated WCS. **PyAutoArray**
   refuses them, which is correct. Survey cutouts are colour context, never modelling data.
 
