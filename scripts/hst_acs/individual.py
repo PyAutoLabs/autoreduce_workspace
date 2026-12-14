@@ -38,7 +38,7 @@ __Contents__
 - **The Frames Tree:** What lands on disk, per exposure and chip.
 - **Manifest Walk:** The frames/manifest.json schema, entry by entry.
 - **Per-Frame Noise — No R:** ERR-based noise-maps with genuinely uncorrelated pixels.
-- **Sky Pedestal:** Why MDRIZSKY must be subtracted from frames but not the mosaic.
+- **Sky Pedestal:** Why each frame's sky is measured and subtracted, and why MDRIZSKY is not it.
 - **deepCR Masks:** Per-frame cosmic-ray masks — mask-only, never inpainted.
 - **Per-Frame PSFs:** Native ePSFs per chip, and the honest star-poor outcome.
 - **The Frame-Combined Mosaic PSF:** `psf_from_frames` and the drop-convolution combine.
@@ -206,18 +206,29 @@ print(f"masked pixels            : {entry['n_masked_pixels']} "
 """
 __Sky Pedestal__
 
-A subtlety the manifest records per frame: AstroDrizzle's sky subtraction is *virtual* — the
-`globalmin+match` sky is stored in each chip's `MDRIZSKY` header keyword and subtracted only
-during the drizzle, leaving the `_flc` files untouched. A naively-cut frame would therefore carry
-a sky pedestal the mosaic lacks, and joint frame+mosaic modeling would disagree about the
-background by exactly that amount.
+AstroDrizzle subtracts the sky in memory while it drizzles and leaves the `_flc` files as they
+were, so a frame cut straight from an `_flc` still has its sky in it. The mosaic does not. If
+nothing were done, joint frame and mosaic modeling would disagree about the background by that
+amount.
 
-The frame packaging subtracts each chip's `MDRIZSKY` explicitly, and records the value and
-keyword (`sky_subtracted`, `sky_keyword`) in the manifest entry — auditable, like everything
-else.
+The frame packaging therefore measures each chip's sky on the whole chip and subtracts it: the
+sigma-clipped median (2.5 sigma, 10 iterations) of the chip's good pixels, with detected sources
+and everything within 15 arcsec of the target masked. The manifest entry records the level
+(`sky_measured`, equal to `sky_subtracted`), its clipped scatter (`sky_scatter`), how many pixels
+it used (`n_sky_pixels`) and the method (`sky_method`). The values are in the chip's own units
+(electrons for ACS), before the frame is divided by the exposure time.
+
+The `MDRIZSKY` keyword in each chip header is recorded too (`mdrizsky`), but it is not the sky.
+It was written by MAST's own processing, not by this reduction. For WFC3/IR, MAST uses
+`skymethod="match"`, which stores only each exposure's offset from the faintest exposure: on
+slacs1430+4105 F160W that is 0.00 to 0.10 e-/s, against a measured sky of 0.44 to 0.54 e-/s.
+Subtracting it would leave about 0.45 e-/s of sky in every frame.
 """
-print("\n--- sky pedestal (first frame) ---")
-print(f"sky_subtracted : {entry['sky_subtracted']} (keyword {entry['sky_keyword']})")
+print("\n--- sky (first frame) ---")
+print(f"sky_measured   : {entry['sky_measured']} +- {entry['sky_scatter']} "
+      f"from {entry['n_sky_pixels']} pixels")
+print(f"sky_subtracted : {entry['sky_subtracted']}")
+print(f"MDRIZSKY       : {entry['mdrizsky']} (as MAST wrote it; not the sky)")
 
 """
 __deepCR Masks__

@@ -325,9 +325,10 @@ per-frame sky would subtract galaxy light as "sky". The matched method estimates
 pedestal and preserves relative photometry across the set. The DrizzlePac Handbook documents the
 four `skymethod` options.
 
-The subtraction is *virtual*: AstroDrizzle records each frame's sky in the `MDRIZSKY` header
-keyword and subtracts during the drizzle, leaving the `_flc` files untouched. `individual.py`
-shows where that pedestal must be handled explicitly (per-frame products).
+The subtraction happens in memory during the drizzle: the `_flc` files keep their sky. The
+`MDRIZSKY` keyword in their headers is not this reduction's sky either; MAST's own processing
+wrote it. `individual.py` shows how the per-frame products measure each chip's sky and subtract
+it themselves.
 
 __Cosmic-Ray Flagging__
 
