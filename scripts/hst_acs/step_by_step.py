@@ -326,9 +326,9 @@ pedestal and preserves relative photometry across the set. The DrizzlePac Handbo
 four `skymethod` options.
 
 The subtraction happens in memory during the drizzle: the `_flc` files keep their sky. The
-`MDRIZSKY` keyword in their headers is not this reduction's sky either; MAST's own processing
-wrote it. `individual.py` shows how the per-frame products measure each chip's sky and subtract
-it themselves.
+drizzle writes the sky it subtracted from each chip into that chip's `MDRIZSKY` keyword.
+`individual.py` shows how the per-frame products measure each chip's sky and subtract it
+themselves.
 
 __Cosmic-Ray Flagging__
 
