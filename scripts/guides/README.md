@@ -17,6 +17,7 @@ which telescope the data came from. Read them after `scripts/start_here.py`, in 
   `dataclasses.replace` variants, and the validation guard rails. Runs fully offline.
 - `fits_contract.py` — the sky frame of every product: north up, east left, one unrotated WCS
   across `data.fits` and `noise_map.fits`, the `sky_frame` block of `reduction.json`, why
-  `PYROWS` is never written, loading with **PyAutoArray**'s `orientation="wcs"`, frame products,
+  `PYROWS` is never written, loading with **PyAutoArray**'s default `orientation="wcs"` (and the
+  `orientation="native"` escape hatch), frame products,
   and how to recognise legacy `rot90` SLACS and free-angle F160W frames. Runs offline (the real
   `j0252+0039_f390w` check is skipped without that output).

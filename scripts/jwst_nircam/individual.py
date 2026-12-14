@@ -282,8 +282,8 @@ residuals warrant, per-frame offsets free (in **PyAutoLens**, which loads each f
 
 A frame is **not** north up. It stays in the detector frame, rotated by the telescope roll,
 because rotating it would resample it and undo the point of frame products. So it is loaded with
-the default `orientation="native"` (the rows as on disk); `orientation="wcs"` refuses a rotated
-frame. Where the sky is comes from the registration the frame declares instead: the frame's own
+an explicit `orientation="native"` (the rows as on disk); the default `orientation="wcs"` refuses
+a rotated frame. Where the sky is comes from the registration the frame declares instead: the frame's own
 header WCS, and `target_pixel` in the manifest. The check prints both, and the angle of the
 frame's +y axis east of north (0 degrees would be north up).
 """

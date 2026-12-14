@@ -271,7 +271,7 @@ if aa is not None:
             noise_map_path=band_dir / "noise_map.fits",
             psf_path=band_dir / "psf.fits",
             pixel_scales=band_record["package"]["pixel_scale"],
-            orientation="wcs",  # each file's WCS sets the row order: north up, east left.
+            orientation="wcs",  # north up: the default, kept explicit for the "native" config option.
         )
         print(
             f"[{band}] loaded aa.Imaging north-up: shape {datasets[band].data.shape_native}, "
