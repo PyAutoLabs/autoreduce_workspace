@@ -388,12 +388,15 @@ to model the lens, load the same files with `al.Imaging.from_fits` (https://gith
 The import is guarded so this reduction script stands alone if **PyAutoArray** is not
 installed.
 
-**Warning: NIRC2 mosaics are not north up yet.** The `data.fits` header carries a north-up,
-east-left WCS, but the pixels keep the detector orientation: the rotator angle is not applied,
-and `CRVAL` is placed at the grid centre by assumption. `orientation="wcs"` would accept the
-file and treat it as north up when it is not, so position angles (shear, subhalo positions,
-comparisons with other instruments) would be wrong by the uncorrected rotation. The reduction
-says so itself: `reduction.json` records `sky_frame.conforms: false` with a caveat.
+**Warning: NIRC2 mosaics are not north up yet.** The pixels keep the detector orientation:
+the rotator angle is not applied to them. The `data.fits` header WCS says so honestly. It is
+rotated by the sky position angle taken from the header rotator keywords (ROTPOSN, INSTANGL
+and the narrow-camera offset), which is the published convention but is not yet checked
+against astrometry here. `CRVAL` is placed at the grid centre by assumption. If the position
+angle cannot be derived, the products ship with no sky WCS at all. Either way
+`orientation="wcs"` refuses the file rather than treat it as north up. The reduction says so
+itself: `reduction.json` records `sky_frame.conforms: false`, the position-angle source and a
+caveat.
 
 So the check below reads `sky_frame.conforms` and loads with the default
 `orientation="native"` (the rows as on disk, in the detector frame) whenever it is false. Only a
@@ -433,8 +436,8 @@ north_up = bool(sky_frame.get("conforms", False))
 
 if not north_up:
     print(
-        "WARNING: this NIRC2 mosaic is NOT north up. Its header WCS says north up, east left, "
-        "but the pixels keep the detector orientation (sky_frame.conforms is false: "
+        "WARNING: this NIRC2 mosaic is NOT north up. The pixels keep the detector "
+        "orientation (sky_frame.conforms is false: "
         f"{sky_frame.get('caveat', 'no caveat recorded')}). Loading it in the detector "
         "orientation; do not read position angles off it as sky directions."
     )
@@ -465,10 +468,10 @@ Honesty about what this path does not do yet, so you are never surprised:
   The ~39-frame science stack dilutes CRs by the weight sum and the bad-pixel policy covers
   the cutout, but a median/blot-style rejection is the principled fix and remains open.
   (Single-frame PSF epochs are protected instead by the sharpness vetting — see `psf.py`.)
-- **Detector-frame orientation**: the pixels keep the detector orientation, although the
-  header WCS is labelled north up, east left — there is no north-up resampling yet
-  (rotator-angle handling awaits the astrometric-parity validation), so the products are
-  loaded with `orientation="native"` above, never `orientation="wcs"`.
+- **Detector-frame orientation**: the pixels keep the detector orientation. There is no
+  north-up resampling yet. The header WCS is rotated to match the pixels, using the rotator
+  position angle, which is not yet checked against astrometry. So the products are loaded with
+  `orientation="native"` above, never `orientation="wcs"`.
 - **Plate scale**: as above — corrected at load, adapter fix pending.
 
 __Wrap Up__
