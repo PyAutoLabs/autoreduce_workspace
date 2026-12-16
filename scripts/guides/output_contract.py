@@ -285,9 +285,11 @@ exactly produced this dataset?" question:
   An audit of the stack starts by checking nothing unexpected joined it. For HST, each chip in
   `exposure_facts` also records the sky measured on it (`sky_measured`, `sky_scatter`) beside
   the header's `MDRIZSKY`, which by then holds the sky the science drizzle subtracted.
-- **`align`** — the astrometric story. The HST pipeline trusts the archive's Gaia-tied a-priori
-  WCS and *records* the cross-correlation evidence for that trust rather than silently
-  re-registering.
+- **`align`** — the astrometric story. The HST pipeline starts from the archive's Gaia-tied WCS,
+  measures how well the exposures agree from the sources they share, and shifts them only when
+  they disagree by more than `alignment_tolerance_pix`. The offsets and the decision are recorded.
+- **`centring`** — how far the lens light is from the cutout's centre, and whether that could be
+  measured.
 - **`drizzle`** — the combine: the resolved dial set, the weight-uniformity diagnostic (with its
   0.2 rule-of-thumb limit and verdict), the `correlated_noise_factor` R, and the CR method.
 - **`noise`** — the recipe string (construction for HST/Keck, propagated-ERR for JWST), R again,
@@ -345,11 +347,12 @@ Setting `frame_products=True` on a `TargetSpec` (HST, JWST and Keck) adds a seco
 output tree: every calibrated exposure chip packaged as its own modeling-ready dataset at
 *native* pixel scale, under `output/<target>/frames/`:
 
-- `frames/manifest.json` — the index (schema version 2): the frame cutout shape, native scale,
+- `frames/manifest.json` — the index (it records its own schema `version`): the frame cutout shape, native scale,
   data units, CR method, DQ semantics, and — per frame — the target's pixel position with the
   measured registration residuals and a reliability flag.
 - `frames/<rootname>_chip<EXTVER>/` — per frame: `data.fits`, `noise_map.fits`, `dq.fits`,
-  `cr_mask.fits`, and (with per-frame PSFs) `psf.fits`/`psf_full.fits`.
+  `cr_mask.fits`, and (with per-frame PSFs) `psf.fits`/`psf_full.fits`. With the STScI library
+  PSF, the HST default, also `psf_oversampled.fits`: 4 samples per native pixel.
 - `frames/reduction.png` and `frames/reduction.md` — the same pair for the frames: each chip's
   data and PSF, and how the frames were registered.
 

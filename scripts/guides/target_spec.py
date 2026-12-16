@@ -72,13 +72,18 @@ spec = TargetSpec(
     # Packaging:
     cutout_shape=(281, 281),        # Science/noise cutout, output pixels (~14" at 0.05"/pix). Strict
                                     # coverage: a cutout off the mosaic raises — size to the data.
+    recentre=None,                  # None = products on ra/dec as given; "light" = on the measured
+                                    # lens light (HST/JWST). The offset is recorded either way, in
+                                    # reduction.json["centring"].
     # Drizzle (imaging combine):
     final_scale=0.05,               # Output pixel scale, arcsec/pix (the SLACS convention for ACS).
     final_pixfrac=0.8,              # Drizzle drop size, (0, 1]; smaller = less correlated noise but
                                     # needs richer dithers (see guides/noise_maps.py).
     final_kernel="square",          # Drizzle kernel; published practice varies, so it is a dial.
     cr_method="driz_cr",            # Cosmic rays: "driz_cr" (STScI stack rejection, default) or
-                                    # "deepcr" (per-frame CNN masks; HST ACS/UVIS only, opt-in).
+                                    # "deepcr" (per-frame CNN masks; HST ACS/UVIS only, opt-in) or
+                                    # "none" (WFC3/IR only: rely on calwf3's own rejection, which
+                                    # leaves bright star cores whole).
     # Noise (HST AstroDrizzle path):
     noise_calibration="empirical",  # "empirical" (default): weight-map noise scaled by k, measured
                                     # on blank sky to match 5x5 block-sum noise; "ivm" (k = 1);
@@ -100,9 +105,9 @@ spec = TargetSpec(
     frame_products=False,           # Also package every calibrated exposure as a native-scale
                                     # per-frame dataset under output/<name>/frames/ (HST/JWST/Keck).
     # Alignment:
-    alignment_tolerance_pix=0.1,    # Recorded intent for TweakReg refinement; currently unread —
-                                    # the pipeline trusts the archive's Gaia-tied WCS and records
-                                    # the cross-correlation evidence instead (honest caveat).
+    alignment_tolerance_pix=0.1,    # HST: when an exposure's WCS sits further than this from the
+                                    # exposures' mean (native pixels, measured from shared
+                                    # sources), each WCS is shifted by its measured offset.
     # Synthetic-source injection (see the simulator.py scripts):
     inject_image=None,              # Path to a plain FITS image to inject into the real frames
                                     # (e-/s per pixel for HST/Keck, Jy per pixel for JWST).
@@ -240,7 +245,7 @@ for label, kwargs in attempts:
 
 """
 The full rule set: RA within +/-360 and Dec within +/-90 degrees; `final_pixfrac` in (0, 1];
-`cr_method` one of "driz_cr"/"deepcr", `psf_star_pass` one of "auto"/"science"/"no_cr" and
+`cr_method` one of "driz_cr"/"deepcr"/"none", `recentre` None or "light", `psf_star_pass` one of "auto"/"science"/"no_cr" and
 `noise_calibration` one of "empirical"/"ivm"/"ivm_times_r"; the
 cutout and both PSF shapes two positive integers with the PSF shapes odd; the `alma_sim_*` times
 and frequency positive; and injection all-or-nothing — `inject_image` requires
@@ -257,6 +262,8 @@ you an exception in milliseconds, not a broken dataset in an hour:
 | `frame_products=True` | HST, JWST, Keck | Per-frame packaging exists for these paths only. |
 | `psf_from_frames=True` | HST, JWST | The Keck AO mosaic PSF is the tier-A epoch design instead. |
 | `cr_method="deepcr"` | HST AstroDrizzle path, ACS/WFC + WFC3/UVIS | Needs a registered deepCR model; WFC3/IR cosmic rays are already ramp-flagged. |
+| `cr_method="none"` | WFC3/IR | Only a detector that rejects cosmic rays up the ramp can go without. |
+| `recentre="light"` | HST, JWST | It needs a mosaic with a trusted sky position. |
 | `psf_star_pass="no_cr"` | HST AstroDrizzle path, without `psf_from_frames` | It is a second full AstroDrizzle pass for the stars. |
 | `inject_image=...` | HST, JWST and Keck imaging paths, or visibility simulation | Injection is built per combine backend (simobserve on the ALMA branch). |
 

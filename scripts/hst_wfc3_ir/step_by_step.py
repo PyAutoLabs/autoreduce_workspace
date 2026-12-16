@@ -104,8 +104,10 @@ a CCD `_flt`/`_flc`, which is a single destructive read in electrons.
 
 __Stage 3, Alignment__
 
-Identical to the other HST channels — the archive's Gaia-tied WCS is trusted, with a
-cross-correlation diagnostic recorded per run. See `hst_acs/step_by_step.py` Stage 3.
+Identical to the other HST channels: the pipeline measures how well the exposures agree from the
+sources they share, and shifts them when they disagree by more than 0.1 native pixels. On WFC3/IR
+that is common; all three SLACS F160W fields it was tested on needed it. See
+`hst_acs/step_by_step.py` Stage 3.
 
 __Stage 4, Drizzle__
 

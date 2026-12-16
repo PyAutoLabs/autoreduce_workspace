@@ -213,8 +213,8 @@ The mosaic PSF (`psf.fits`) is by default the STScI library PSF (`psf_backend="s
 WFC3/IR F160W model from STScI's PSF library, rendered at the lens position on every exposure
 and drizzled with the same settings as the data. It is not measured from this field's stars.
 Building the PSF from field stars instead is an opt-in: `psf_backend="epsf"` (photutils) or
-`"starred"`. Per-exposure frame products (`frame_products=True`) are separate: each frame's PSF
-is still built from field stars in that frame.
+`"starred"`. Per-exposure frame products (`frame_products=True`) use the same library PSF, at the
+lens's position on each exposure, at native and 4x sampling.
 """
 print(
     "Running the J0252+0039 F160W IR reduction. The first run downloads the "
