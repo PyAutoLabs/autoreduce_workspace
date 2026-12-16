@@ -2,348 +2,337 @@
 Start Here: HST WFC3/IR
 =======================
 
-This script reduces Hubble Space Telescope WFC3/IR imaging of the strong lens SDSS J0252+0039
-into a modeling-ready dataset with **PyAutoReduce** — and in doing so introduces a channel
-that is *fundamentally different* from every HST CCD you have reduced so far.
+This script reduces Hubble WFC3/IR F160W imaging of the strong lens SDSS J0252+0039, and says which
+of the two products to model: the **individual exposures** or the **drizzled mosaic**.
 
-WFC3/UVIS and ACS/WFC differ in plate scales and reference files; WFC3/IR differs in physics.
-It is an infrared HgCdTe detector, not a CCD: it has no shutter, it reads out non-
-destructively while photons accumulate, its cosmic rays are rejected *inside each exposure*
-by the calibration pipeline, and no charge-transfer correction exists or is needed. Almost
-every CCD instinct — `_flc` files, CR rejection needing multiple exposures, electrons as the
-native unit — changes here.
+**Our recommendation for F160W: model the individual exposures, and use the mosaic to look at.**
 
-The reduction machinery downstream (AstroDrizzle, the noise recipe, PSF tiers, packaging) is
-still the shared HST path, so as in `hst_wfc3_uvis/`, this folder teaches the *deltas* and
-defers shared depth to `hst_acs/step_by_step.py`. This script also carries one of the most
-instructive findings in the whole workspace: a reduction that **PyAutoReduce** *refused to
-ship*, and why that refusal was the pipeline working exactly as designed.
+The reason is pixel size. An F160W pixel is 0.128" across, and the point spread function (PSF) is
+only about 1.1 pixels wide at half its peak. A star's light changes so quickly from one pixel to the
+next that combining exposures onto a new grid cannot preserve it. On the exposures, the PSF model
+fits bright stars to under 1% of their peak. On the mosaic, the same stars are missed by several
+per cent, whichever drizzle settings we tried.
+
+The evidence comes first below, and needs no download. The reduction follows.
 
 __Contents__
 
-- **A Different Detector:** HgCdTe, no shutter, and up-the-ramp readout.
-- **IR Gotchas:** Persistence, blobs and 0.13" undersampling.
-- **The Anchor:** The J0252+0039 F160W snapshot — an internal validation target.
 - **Imports:** Import the required Python libraries.
-- **Paths:** Anchor every path to the workspace root, absolutely.
-- **The Drizzle Choice:** Half-native 0.065"/pixel and the fine-grid Casertano branch.
-- **The Zero-Weight-Speckle Finding:** The reduction the finite-noise guard refused to ship.
-- **Target Spec:** Declare the IR reduction, including the cutout-size reasoning.
-- **The Reduction:** Run the full pipeline with one function call.
-- **Provenance:** Walk the diagnostics that matter most on few-dither IR data.
-- **Plots:** Visualize the data, noise map and PSF.
-- **Load the Dataset:** Load the products north up as an `aa.Imaging` dataset.
-- **Wrap Up:** Summary of the script and next steps.
-
-__A Different Detector__
-
-The WFC3/IR channel is a HgCdTe photodiode array. Three consequences cascade from that (the
-WFC3 Data Handbook, https://hst-docs.stsci.edu/wfc3dhb, is the authoritative reference):
-
-- **No shutter, MULTIACCUM readout.** The detector is read *non-destructively* many times
-  while charge accumulates — "up the ramp". Each downloaded exposure is really a fitted
-  slope: signal per second, from a whole sequence of reads.
-- **Cosmic rays are rejected per exposure.** A cosmic-ray hit appears as a discontinuity in
-  a pixel's ramp, so the `calwf3` ramp-fitting step (CRCORR) identifies and excludes it
-  *within a single exposure*. IR exposures arrive largely CR-cleaned — unlike CCDs, where CR
-  rejection needs multiple overlapping exposures at the drizzle stage. (So AstroDrizzle's
-  `driz_cr` is off by default on IR stacks; `hst_wfc3_ir/step_by_step.py` says why.)
-- **No CTE correction, no `_flc`.** There is no charge transfer across the detector, so
-  nothing to correct: the calibrated product is the plain **`_flt`**, and — because the ramp
-  fit measures a rate — it is already in **electrons per second**. (CCD `_flc` frames are in
-  electrons; the drizzle stage converts. On IR, the units the lens model wants are there from
-  the start.)
-
-Saturation is judged differently from the CCD channels. On ACS and UVIS, PSF star selection
-drops stars whose peak count rate comes close to the full well. On IR, the ramp fit already marks
-saturated pixels in the data-quality (DQ) array: bit 256 for full-well saturation and bit 2048
-for signal already present in the zeroth read. PSF star selection on IR rejects stars that
-carry those bits and applies no peak cut.
-
-__IR Gotchas__
-
-Three IR-specific realities to keep in mind when judging any WFC3/IR dataset:
-
-- **Persistence:** a bright source observed earlier — even in a previous program — leaves a
-  slowly-decaying afterglow in the pixels it saturated. A ghost arc in your field may be
-  someone else's star from two orbits ago.
-- **Blobs:** small regions of reduced sensitivity on the channel-select mechanism appear as
-  soft dark spots; they are flagged in the DQ arrays and drilled out by the drizzle weights,
-  which means *coverage holes* if the dither pattern never moves the target off them.
-- **Undersampling:** the native pixels are 0.128" — badly undersampling HST's infrared PSF.
-  The remedy is dithering plus drizzle: sub-pixel offsets between exposures let a finer
-  output grid recover resolution (Fruchter & Hook 2002, PASP 114, 144;
-  https://ui.adsabs.harvard.edu/abs/2002PASP..114..144F). This is why IR programs dither and
-  why the drizzle scale choice below is the central dial of any IR reduction.
-
-__The Anchor__
-
-The dataset is the WFC3/IR F160W snapshot of SDSS J0252+0039 — the same lens whose UVIS
-F390W reduction is the published Bayer et al. (https://arxiv.org/abs/1803.05952) anchor of
-`hst_wfc3_uvis/start_here.py`. Honesty first: unlike the UVIS leg, there is no published IR
-reduction of this field to close against, so the IR channel's validation is *internal* —
-units, noise closure, weight uniformity and the guard behavior you will meet below. A
-snapshot program also means *few dithers*, which is exactly what makes this dataset such an
-instructive IR case.
+- **Paths:** Anchor every path to the workspace root.
+- **The Evidence:** The same stars fitted on the exposures and on the mosaic.
+- **What We Tried Instead:** Other drizzle settings, and a PSF made from the field's own stars.
+- **What This Does Not Show:** The limits of a test on stars.
+- **The Reduction:** One call that makes the exposures and the mosaic.
+- **Your Own Stars:** The same test, on the data you just reduced.
+- **The Exposures:** Plot and load one exposure with its own PSF.
+- **The Mosaic:** Plot and load the mosaic.
+- **Wrap Up:** Where to go next.
 
 __Imports__
-
-Alongside the two **PyAutoReduce** entry points we import `instruments` — the adapter
-registry — to read the IR channel's recommended output scale rather than hard-coding it, and
-the public `casertano_r` helper to do the correlated-noise arithmetic by hand.
 """
+import csv
 import json
+import os
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
+from astropy.io import fits
 
 from autoreduce import TargetSpec, reduce_target
-from autoreduce import instruments
-from autoreduce.noise.rms import casertano_r
 
 """
 __Paths__
 
-Reductions read and write real data, so we anchor every path to the workspace root (the folder
-containing `scripts/`). **PyAutoReduce** requires absolute paths: its drizzle step changes the
-working directory internally, so relative paths would break.
+**PyAutoReduce** needs absolute paths, so everything is anchored to the workspace root.
 """
 WORKSPACE = Path(__file__).resolve().parents[2]
-CACHE_ROOT = WORKSPACE / "cache"      # downloaded exposures + CRDS references (re-used across runs)
-OUTPUT_ROOT = WORKSPACE / "output"    # reduced datasets, one folder per target
-
-RA, DEC = 43.188375, 0.666222  # SDSS J0252+0039: 02h52m45.21s +00d39m58.4s
-
-"""
-__The Drizzle Choice__
-
-Native 0.128" pixels undersample the PSF, so dithered IR programs conventionally drizzle to a
-finer grid — deep-field practice sits in the 0.06-0.08" range. The IR adapter recommends
-**0.065"/pixel** (half-native), and we read that recommendation off the adapter itself rather
-than hard-coding it:
-"""
-IR_SCALE = instruments.get("wfc3_ir").recommended_final_scale
-
-print(f"wfc3_ir native scale     : {instruments.get('wfc3_ir').native_scale}\"/pix")
-print(f"wfc3_ir recommended scale: {IR_SCALE}\"/pix")
+CACHE_ROOT = WORKSPACE / "cache"  # Downloaded exposures, reused between runs.
+OUTPUT_ROOT = WORKSPACE / "output"  # Reduced datasets, one folder per target.
+EVIDENCE = WORKSPACE / "dataset" / "hst_wfc3_ir" / "f160w_stars"
 
 """
-Finer output pixels are not free. The Casertano et al. (2000, AJ 120, 2747) correlated-noise
-factor R depends on the pixfrac p and the scale ratio s = output scale / native scale — and
-when the output grid is finer than the drizzle drop (s < p), the *fine-grid branch* of the
-formula applies and R grows quickly: each shrunken input drop is being spread over several
-output pixels, correlating all of them. Compare the two regimes with the public helper —
-UVIS at native scale versus IR at half-native:
+__The Evidence__
+
+A star is a point of light, so its image is the PSF. If the PSF model is right and the data are
+sound, subtracting one from the other leaves noise. That makes stars the cleanest test of a
+reduction, with no lens model involved.
+
+We reduced three SLACS lens fields, each with four F160W exposures, and fitted every bright star
+twice: on the exposures and on the mosaic. Both use the same PSF, the one STScI publishes for this
+filter. For the mosaic it was drizzled in the same way as the data.
+
+The **core residual** is the RMS of data minus model within two detector pixels of the star's centre,
+divided by the star's peak. The results are stored with this workspace, so this section runs offline.
 """
-r_uvis_native = casertano_r(pixfrac=1.0, scale_ratio=1.0)          # UVIS start_here dials.
-r_ir_fine = casertano_r(pixfrac=1.0, scale_ratio=IR_SCALE / 0.128)  # IR: s ~ 0.51 < p -> fine-grid branch.
+with open(EVIDENCE / "stars.csv") as stream:
+    ROWS = list(csv.DictReader(stream))
 
-print(f"R at native scale, pixfrac 1.0      : {r_uvis_native:.3f}")
-print(f"R at 0.065\" from 0.128\", pixfrac 1.0: {r_ir_fine:.3f}")
 
-"""
-R is materially larger on the IR grid: the noise is more correlated, the price of
-resolution. The delivered noise map does not multiply by R; it scales the weight-map noise by
-k, measured on the mosaic's own blank sky, and records both k and R in `reduction.json`. If your science prefers uncorrelated noise over sampling,
-`final_scale=0.128` at pixfrac 1.0 gets you back to shift-and-add (R = 1.5); the dial is
-yours.
+def core_residuals(reduction):
+    """Core residuals (exposures, mosaic) of the stars that one reduction measured on both."""
+    pairs = [
+        (float(row["core_residual_exposures"]), float(row["core_residual_mosaic"]))
+        for row in ROWS
+        if row["reduction"] == reduction
+        and row["core_residual_exposures"]
+        and row["core_residual_mosaic"]
+    ]
+    return np.array(pairs).T
 
-__The Zero-Weight-Speckle Finding__
 
-Now the finding this dataset is famous for (in this workspace, anyway). The **PyAutoReduce**
-phase-1 default pixfrac is 0.8 — the SLACS-convention value that works beautifully on
-well-dithered ACS programs. Reducing *this* snapshot at 0.065"/pixel with pixfrac 0.8 left
-230 pixels inside the cutout with **zero drizzle weight**: with only a few dithers, shrunken
-drops on a fine grid leave gaps between them that no exposure ever covers — coverage
-speckle. Zero weight means infinite noise, and the finite-noise packaging guard *refused to
-ship the dataset*.
-
-That refusal is the design working, not failing. A zero-weight pixel has no data; a pipeline
-that quietly interpolated over it would hand your lens model pixels that look like data and
-are not. The loud failure forces the dial decision back to you, with the diagnostics to make
-it: either widen the drops (pixfrac 1.0 closes coverage, at the cost of the larger R above)
-or coarsen the grid. The rule of thumb this finding established:
-
-    On WFC3/IR, few-dither data at sub-native output scales needs pixfrac -> 1.0
-    (or a coarser final_scale).
-
-The spec below therefore sets `final_pixfrac=1.0`. If you want to see the guard fire — a
-genuinely educational crash — rerun with pixfrac 0.8; the reduction refuses to package,
-reporting the count of non-finite noise pixels and telling you to fix the coverage rather
-than patch the noise map. The WHT-uniformity diagnostic tells the same story numerically
-(`hst_wfc3_ir/step_by_step.py` reads it in detail).
-
-__Target Spec__
-
-One more IR-specific choice needs explaining: the cutout shape. The default 281x281 cutout
-spans 14" at the ACS 0.05" scale, but at 0.065"/pixel it would span 18.3" of sky — and on
-this field that wider footprint reaches a zero-coverage detector-defect blob 8.5" from the
-lens, which the packaging guard (rightly) also refused. Matching the ACS sky footprint
-instead gives 14" / 0.065 -> **215 pixels**. The lesson generalizes: `cutout_shape` is in
-*pixels*, so changing `final_scale` changes the sky footprint — size your cutout to the
-coverage your dithers actually deliver.
-"""
-spec = TargetSpec(
-    name="j0252+0039_f160w",  # Output folder name under output/.
-    ra=RA,                    # Target right ascension in degrees (cutout centre).
-    dec=DEC,                  # Target declination in degrees.
-    instrument="wfc3_ir",     # IR adapter: _flt (already e-/s), no CTE, native 0.128"/pix.
-    filter_name="F160W",      # The IR snapshot's filter (discovered live from MAST; see below).
-    final_scale=IR_SCALE,     # 0.065"/pix — the adapter's half-native recommendation.
-    final_pixfrac=1.0,        # Few-dither snapshot -> full drop, or the coverage guard refuses (see above).
-    cutout_shape=(215, 215),  # 14" at 0.065"/pix — match the ACS footprint, stay inside real coverage.
-)
+exposures, mosaic = core_residuals("default")
+print(f"Stars fitted on both: {len(exposures)}")
+print(f"Median core residual on the exposures: {100 * np.median(exposures):.2f}% of peak")
+print(f"Median core residual on the mosaic:    {100 * np.median(mosaic):.2f}% of peak")
+print(f"Stars fitted better on the exposures:  {np.sum(exposures < mosaic)} of {len(exposures)}")
 
 """
-A note on the filter: this workspace pins F160W for reproducibility, but the integration
-script that established this anchor did not — it asked MAST which WFC3/IR filters actually
-cover the target and picked from the answer. That live-discovery idiom (query, filter to
-direct observations, drop the HAP `"detection"` pseudo-filter) is demonstrated in
-`hst_wfc3_uvis/step_by_step.py` and works identically for the IR channel.
+The numbers hide what the failure looks like, so here are three of those stars. Each row is one star.
+The residuals share one colour scale, plus and minus 10% of the star's peak.
+
+On the exposure the residual is close to blank. On the mosaic it has a pattern of neighbouring
+positive and negative pixels. In a lens, that pattern would sit on top of the bright galaxy core,
+where a model can mistake it for real structure.
+"""
+cutouts = np.load(EVIDENCE / "stars.npz")
+labels = sorted({key.split("/")[0] for key in cutouts.files})
+
+
+def peak(label, kind):
+    """The model's peak: data minus residual is the model."""
+    return float(np.max(cutouts[f"{label}/{kind}/data"] - cutouts[f"{label}/{kind}/residual"]))
+
+
+def mosaic_core(label):
+    """The star's mosaic core residual from the table."""
+    field, ra, dec = label.split("_")
+    for row in ROWS:
+        if row["reduction"] == "default" and (row["field"], f"{float(row['ra']):.5f}") == (field, ra):
+            if f"{float(row['dec']):.5f}" == dec:
+                return float(row["core_residual_mosaic"])
+    raise KeyError(label)
+
+
+# The three stars nearest the median on the mosaic: typical ones, not the worst.
+typical = sorted(labels, key=lambda label: abs(mosaic_core(label) - np.median(mosaic)))[:3]
+
+fig, axes = plt.subplots(3, 4, figsize=(12, 9))
+for row_axes, label in zip(axes, typical):
+    for offset, kind in ((0, "exposure"), (2, "mosaic")):
+        scale = peak(label, kind)
+        data = cutouts[f"{label}/{kind}/data"] / scale
+        residual = cutouts[f"{label}/{kind}/residual"] / scale
+        row_axes[offset].imshow(np.arcsinh(data / 0.02), origin="lower", cmap="magma")
+        image = row_axes[offset + 1].imshow(
+            100 * residual, origin="lower", cmap="RdBu_r", vmin=-10, vmax=10
+        )
+    row_axes[0].set_ylabel(label.split("_")[0])
+for axis, title in zip(axes[0], ("exposure", "exposure residual", "mosaic", "mosaic residual")):
+    axis.set_title(title)
+for axis in axes.flat:
+    axis.set_xticks([])
+    axis.set_yticks([])
+fig.colorbar(image, ax=axes, fraction=0.02, label="residual (% of peak)")
+
+plot_dir = OUTPUT_ROOT / "hst_wfc3_ir_evidence"
+plot_dir.mkdir(parents=True, exist_ok=True)
+fig.savefig(plot_dir / "stars_exposure_vs_mosaic.png", dpi=120, bbox_inches="tight")
+plt.close(fig)
+print(f"Plot saved to: {plot_dir / 'stars_exposure_vs_mosaic.png'}")
+
+"""
+__What We Tried Instead__
+
+The mosaic is more convenient than four exposures, so we tried to rescue it:
+
+- **Wider drops** (`final_pixfrac=1.0`), which smooth the coverage.
+- **Coarser pixels**, 0.10" and 0.13" instead of 0.065", which resample less.
+- **A PSF built from the field's own stars** (`psf_backend="epsf"`) instead of the STScI one, in case
+  the PSF was at fault rather than the drizzle.
+
+Each reduction finds its own stars, so the number of stars differs from row to row.
+"""
+NAMES = {
+    "default": 'default: 0.065", pixfrac 0.8',
+    "pixfrac_1.0": '0.065", pixfrac 1.0',
+    "scale_0.10": '0.10", pixfrac 1.0',
+    "scale_0.13": '0.13", pixfrac 1.0',
+    "field_star_psf": "default, PSF from field stars",
+}
+print(f"\n{'reduction':<32} {'stars':>5} {'exposures':>10} {'mosaic':>8}")
+for reduction, name in NAMES.items():
+    values = core_residuals(reduction)
+    if not values.size:
+        print(f"{name:<32} {0:>5}   too few stars to build or test the PSF")
+        continue
+    on_exposures, on_mosaic = 100 * np.median(values, axis=1)
+    print(f"{name:<32} {values.shape[1]:>5} {on_exposures:>9.2f}% {on_mosaic:>7.2f}%")
+
+"""
+@@TRIED@@
+
+Two problems that made drizzled stars worse are already fixed in the default reduction. Exposures
+that disagree by more than 0.1 pixels are aligned before they are combined. AstroDrizzle's own
+cosmic-ray step is off, because it clipped the cores of bright stars. What is left is the resampling.
+
+__What This Does Not Show__
+
+- **It is about F160W.** Filters with a better-sampled PSF behave differently, so don't carry this
+  over to ACS. See `scripts/hst_acs/start_here.py`.
+- **Stars test the PSF, not a lens model.** Whether lens models improve by the same amount is still
+  being researched. The status line in this folder's `README.md` keeps the two apart.
+- **The PSF is slightly worse at the lens.** Here it was evaluated at each star. The one shipped with
+  an exposure is evaluated at the lens, where you need it.
 
 __The Reduction__
 
-One call, as always: MAST download of the `_flt` exposures, CRDS (`iref`) reference sync,
-alignment, AstroDrizzle onto the fine grid, noise map with the fine-grid R, the PSF, and
-packaging with the guards you now understand.
+One call makes both products. Every setting below is the default, except two:
 
-The mosaic PSF (`psf.fits`) is by default the STScI library PSF (`psf_backend="stdpsf"`): the
-WFC3/IR F160W model from STScI's PSF library, rendered at the lens position on every exposure
-and drizzled with the same settings as the data. It is not measured from this field's stars.
-Building the PSF from field stars instead is an opt-in: `psf_backend="epsf"` (photutils) or
-`"starred"`. Per-exposure frame products (`frame_products=True`) use the same library PSF, at the
-lens's position on each exposure, at native and 4x sampling.
+- `frame_products=True` packages each exposure for modeling. Without it you only get the mosaic.
+- `validate_exposures=True` repeats the star test above on your own data.
+
+The first run downloads the exposures and calibration files from the archive. After that it takes
+two to three minutes. Set `AUTOREDUCE_OFFLINE=1` to stop here instead.
 """
-print(
-    "Running the J0252+0039 F160W IR reduction. The first run downloads the "
-    "exposures from MAST and syncs CRDS references (expect tens of minutes); "
-    f"re-runs re-use the cache under {CACHE_ROOT}."
+if os.environ.get("AUTOREDUCE_OFFLINE") == "1":
+    raise SystemExit("AUTOREDUCE_OFFLINE=1: the evidence ran, and the reduction was skipped.")
+
+spec = TargetSpec(
+    name="j0252+0039_f160w",  # Output folder name under output/.
+    ra=43.188375,  # Right ascension in degrees.
+    dec=0.666222,  # Declination in degrees.
+    instrument="wfc3_ir",
+    filter_name="F160W",
+    proposal_ids=("11202",),  # The program that took the exposures.
+    frame_products=True,
+    validate_exposures=True,
 )
 
 record = reduce_target(spec, cache_root=CACHE_ROOT, output_root=OUTPUT_ROOT)
-
 out_dir = OUTPUT_ROOT / spec.name
-
 print(f"Products written to: {out_dir}")
 
 """
-__Provenance__
+__Your Own Stars__
 
-On few-dither IR data, two diagnostics deserve first attention:
+`reduction.json` holds the star test for this field, and `reduction.png` draws it. When you reduce
+your own target, look here first: if the stars on your exposures are fitted to about 1%, the PSF is
+good enough to model with.
 
-- `drizzle.weight_uniformity` — RMS/median of the weight map, the numerical form of the
-  coverage story above. Below ~0.2 is the acceptable regime; pixfrac 0.8 on this data fails
-  the *finite-noise* guard outright, and even passing values on IR snapshots run higher than
-  a well-dithered ACS program's.
-- `noise.casertano_r_reference` — should match the fine-grid `casertano_r` computed by
-  hand above. `noise.background_scale` is the k actually applied; it was validated on ACS
-  F814W only, so check `noise.blank_sky` on IR data.
-
-The IR channel has no CTE stage, so unlike UVIS there is no CTE model to audit — one whole
-class of systematics simply absent.
+`pixels_per_fwhm` is the number behind all of this: how many detector pixels span the PSF. Two or
+more is well sampled. F160W has about 1.1.
 """
-print(f"weight_uniformity : {record['drizzle']['weight_uniformity']}")
-print(f"casertano_r_ref   : {record['noise']['casertano_r_reference']:.3f} (by hand: {r_ir_fine:.3f})")
-print(f"background_scale k: {record['noise']['background_scale']:.3f}")
-print(f"n_exposures       : {record['acquire']['n_exposures']}")
-print(f"psf               : {json.dumps(record['psf'], indent=2)}")
+validation = record["validation"]
+native = validation["pixels_per_fwhm"]["native"]["pixels_per_fwhm"]
+print(f"Detector pixels across the PSF: {native:.2f}")
 
-"""
-__Plots__
-
-The product triplet, arcsinh-scaled. Note the noise map's structure: on a few-dither IR
-mosaic the per-pixel depth genuinely varies across the field (each pixel's weight counts the
-exposures that covered it), so a spatially-structured noise map here is *information*, not an
-artifact.
-"""
-from astropy.io import fits
-
-data = fits.getdata(out_dir / "data.fits").astype(float)
-noise = fits.getdata(out_dir / "noise_map.fits").astype(float)
-psf = fits.getdata(out_dir / "psf.fits").astype(float)
-
-sky_rms = record["noise"]["empirical_background_rms"]
-
-plot_dir = out_dir / "plots"
-plot_dir.mkdir(parents=True, exist_ok=True)
-
-fig, axes = plt.subplots(1, 3, figsize=(14, 4.5))
-
-im0 = axes[0].imshow(np.arcsinh(data / sky_rms), origin="lower", cmap="magma")
-axes[0].set_title("data (arcsinh, sky-RMS units)")
-fig.colorbar(im0, ax=axes[0], fraction=0.046)
-
-im1 = axes[1].imshow(noise, origin="lower", cmap="viridis")
-axes[1].set_title("noise map (e-/s)")
-fig.colorbar(im1, ax=axes[1], fraction=0.046)
-
-im2 = axes[2].imshow(np.arcsinh(psf / psf.max() * 1e3), origin="lower", cmap="magma")
-axes[2].set_title("psf (arcsinh)")
-fig.colorbar(im2, ax=axes[2], fraction=0.046)
-
-fig.suptitle(f"{spec.name}: WFC3/IR F160W at {IR_SCALE}\"/pix, pixfrac 1.0")
-fig.tight_layout()
-
-plot_path = plot_dir / "start_here_products.png"
-fig.savefig(plot_path, dpi=120)
-plt.close(fig)
-
-print(f"Plot saved to: {plot_path}")
+common = validation["aliasing"].get("summary", {}).get("common")
+if common and common["n_common"]:
+    print(f"Stars in this field:   {common['n_common']}")
+    print(f"Median, exposures:     {100 * common['exposures']['core_rms_frac']:.2f}% of peak")
+    print(f"Median, mosaic:        {100 * common['drizzle']['core_rms_frac']:.2f}% of peak")
+else:
+    print("This field has no star bright enough for the test on both products.")
 
 """
-__Load the Dataset__
+__The Exposures__
 
-The IR products obey the same contract as every **PyAutoReduce** dataset — data and matching
-RMS noise in e-/s, an odd unit-normalized PSF, pixel scale in the provenance — so the load
-is identical: **PyAutoArray** with `orientation="wcs"`, which puts north up. **PyAutoLens**
-loads the same files for modeling (see https://github.com/PyAutoLabs/autolens_workspace/tree/main/scripts/multi_dataset for fitting IR and UVIS together).
-As everywhere, the import is guarded: **PyAutoReduce** never depends on the modeling stack.
-To see how the dataset was reduced, open `reduction.png` and `reduction.md` in its output folder.
+**These are the products to model.** Each exposure has a folder under `frames/` holding its data,
+noise map and PSF. Nothing has been resampled, so every pixel's noise is independent of its
+neighbours.
+
+`manifest.json` lists the exposures. `individual.py` in this folder explains every entry.
+"""
+frames_dir = out_dir / "frames"
+manifest = json.loads((frames_dir / "manifest.json").read_text())
+for entry in manifest["frames"]:
+    print(f"{entry['dir']}: {entry['exptime']:.0f} s, {entry['n_masked_pixels']} pixels masked")
+
+entry = manifest["frames"][0]
+frame_dir = frames_dir / entry["dir"]
+
+
+def plot_products(folder, title, path):
+    """Plot the data, noise map and PSF in one folder."""
+    data = fits.getdata(folder / "data.fits").astype(float)
+    noise = fits.getdata(folder / "noise_map.fits").astype(float)
+    psf = fits.getdata(folder / "psf.fits").astype(float)
+    good = noise < 1.0e7  # Masked pixels carry a noise of 1e8.
+    sigma = np.median(noise[good])
+
+    fig, axes = plt.subplots(1, 3, figsize=(14, 4.5))
+    axes[0].imshow(np.arcsinh(data / (3 * sigma)), origin="lower", cmap="magma")
+    axes[0].set_title(title)
+    image = axes[1].imshow(np.where(good, noise, np.nan), origin="lower", vmax=5 * sigma)
+    axes[1].set_title("noise map (e-/s)")
+    fig.colorbar(image, ax=axes[1], fraction=0.046)
+    axes[2].imshow(np.arcsinh(psf / psf.max() * 1e3), origin="lower", cmap="magma")
+    axes[2].set_title("PSF (arcsinh)")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=120)
+    plt.close(fig)
+    print(f"Plot saved to: {path}")
+
+
+plot_products(frame_dir, "one exposure", out_dir / "plots" / "start_here_exposure.png")
+
+"""
+An exposure keeps the orientation the telescope had, so it is loaded with `orientation="native"`.
+Its header says where the sky is. Fit the exposures together, one dataset each, with a shared lens
+model: see https://github.com/PyAutoLabs/autolens_workspace/tree/main/scripts/multi_dataset.
+
+Let the model shift each exposure a little. Their positions agree to a small fraction of a pixel,
+and a bright lens core is sensitive to even that. Keep the lens centre fixed while you fit the
+shifts, because the two can trade off against each other.
 """
 try:
     import autoarray as aa
 except ImportError:
     aa = None
-    print(
-        "PyAutoArray is not installed, so the final loading check is skipped. "
-        "Run `pip install autoarray` to run it — the reduction "
-        "itself is complete and the FITS products are on disk."
-    )
+    print("PyAutoArray is not installed, so loading is skipped. Try `pip install autoarray`.")
 
 if aa is not None:
+    dataset = aa.Imaging.from_fits(
+        data_path=frame_dir / "data.fits",
+        noise_map_path=frame_dir / "noise_map.fits",
+        psf_path=frame_dir / "psf.fits",
+        pixel_scales=manifest["native_scale"],
+        orientation="native",
+    )
+    print(f"Loaded an exposure: {dataset.shape_native} pixels, {manifest['native_scale']}\" each")
+
+"""
+__The Mosaic__
+
+The mosaic combines the four exposures into one deeper, north-up image. Use it to look at the lens,
+choose a mask and mark the positions of the lensed images. If you do model it, don't trust small
+residuals in the lens core: the star test says they are there without any new physics.
+"""
+plot_products(out_dir, "mosaic", out_dir / "plots" / "start_here_mosaic.png")
+
+if aa is not None:
+    pixel_scale = record["package"]["pixel_scale"]
     dataset = aa.Imaging.from_fits(
         data_path=out_dir / "data.fits",
         noise_map_path=out_dir / "noise_map.fits",
         psf_path=out_dir / "psf.fits",
-        pixel_scales=record["package"]["pixel_scale"],
-        orientation="wcs",  # north up: the default, kept explicit for the "native" config option.
+        pixel_scales=pixel_scale,
+        orientation="wcs",  # North up.
     )
-    print(
-        f"Loaded aa.Imaging dataset north-up: shape {dataset.data.shape_native} at "
-        f"{record['package']['pixel_scale']}\"/pix — pair it with the UVIS "
-        "F390W dataset for multi-wavelength lens modeling "
-        "(see autolens_workspace/scripts/multi_dataset)."
-    )
+    print(f"Loaded the mosaic: {dataset.shape_native} pixels, {pixel_scale}\" each")
 
 """
 __Wrap Up__
 
-You have reduced data from HST's infrared channel and met everything that makes it
-different: up-the-ramp readout with per-exposure CR rejection, `_flt` files already in e-/s,
-no CTE stage at all, undersampled pixels that make the drizzle scale the central dial, the
-fine-grid Casertano branch that prices that dial in correlated noise — and the zero-weight-
-speckle guard refusal that turned a snapshot's sparse dithers into this channel's most
-useful lesson: pixfrac 1.0 or a coarser scale, never a holey dataset.
+For F160W, model the exposures. The PSF is too narrow for the pixels, and drizzling leaves several
+per cent of a star's peak unexplained where the exposures leave under one.
 
-The following locations of the workspace are good places to checkout next:
+Where to go next:
 
-- `scripts/hst_wfc3_ir/step_by_step.py`: the IR calibration stages in detail — reference
-  pixels, ramp fitting, why `driz_cr` is off by default, and the WHT-uniformity diagnostic.
-- `scripts/hst_wfc3_uvis/start_here.py`: the UVIS half of this same lens, with its published
-  noise anchor.
-- `scripts/hst_acs/step_by_step.py`: the shared HST machinery both WFC3 channels inherit.
-- `scripts/guides/noise_maps.py`: the noise recipe and both Casertano branches in full.
+- `scripts/hst_wfc3_ir/individual.py`: what is in each exposure's folder, and how to use it.
+- `scripts/hst_wfc3_ir/exposure_stars.py`: reproduce the exposure star numbers from the archive.
+- `scripts/hst_wfc3_ir/step_by_step.py`: how the infrared detector works, and each reduction stage.
 
 __Env__ (Developer Only)
 
