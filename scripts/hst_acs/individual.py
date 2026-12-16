@@ -147,7 +147,7 @@ for d in chip_dirs:
 """
 __Manifest Walk__
 
-`frames/manifest.json` (schema version 2) is the frame products' contract. Top level:
+`frames/manifest.json` is the frame products' contract. Top level:
 
 - `frame_cutout_shape` — the native-pixel stamp shape, derived from the mosaic dials
   (`cutout_shape * final_scale / native_scale`, odd-forced): the same sky footprint as the
@@ -288,16 +288,20 @@ print(f"\nPlot saved to: {plot_path}")
 """
 __Per-Frame PSFs__
 
-Each chip directory that can support it also ships `psf.fits` / `psf_full.fits`: an effective PSF
-built from the frame's *own* full chip, on native (undrizzled, distorted) pixels — the correct
+With the default PSF route (`psf_backend="stdpsf"`), every chip directory ships the STScI library
+PSF at the lens's position on that chip: `psf.fits` / `psf_full.fits` at native sampling, and
+`psf_oversampled.fits` with 4 samples per native pixel. That is the route to use for modeling.
+
+This script sets `psf_from_frames=True` instead, so each chip directory that can support it ships
+an effective PSF built from the frame's *own* full chip, on native (undrizzled, distorted) pixels — the correct
 PSF for modeling that frame. DQ-flagged pixels are screened out of the star finding, the target
 itself is excluded, and the saturation cap is formed in the frame's native units.
 
 The honest outcome is recorded, not hidden: **insufficient stars is a recorded result, not a
 hard stop**. A single ~500 s frame legitimately may lack the minimum usable stars; its data
 products remain useful, the manifest `psf` block says `method: "none"` with the reason, and the
-reduction prints a loud notice that such a frame is not modelable until a model-PSF tier exists
-(it currently does not — see `psf.py` for that honesty story on the mosaic side too).
+reduction prints a loud notice that such a frame has no PSF. The library route above has no such
+gap: it needs no stars.
 """
 print("\n--- per-frame PSFs ---")
 for e in manifest["frames"]:
@@ -342,12 +346,14 @@ misreading:
   consumes.
 
 - `residual_dy_px` / `residual_dx_px` — the **measured relative** registration error against the
-  reference frame: resample through both shipped WCS, phase-correlate, read the shift. This is
-  the number that matters, and on this target it sits at or below ~0.1 native pixels.
+  reference frame: the compact sources the two exposures share are matched through both shipped
+  WCS, and the median offset is read. This is the number that matters.
 
-- `residual_reliable` — the measurement's own honesty flag: where CR-masked pixels bite the
-  source, the estimator degrades to ~0.1-0.3 px, and heavily-masked pairs are flagged
-  unreliable rather than reported as precise.
+- `residual_error_px` / `n_registration_sources` — the standard error of that offset and how many
+  sources it rests on.
+
+- `residual_reliable` — `False` when the two exposures share too few sources to measure. The
+  residuals are then `null`: not measured, which is not the same as zero.
 
 The default modeling stance: treat the shipped WCS as known (the residuals sit below the scales
 standard modeling constrains); for precision work, free per-frame (dy, dx) nuisance parameters
@@ -356,8 +362,12 @@ with Gaussian priors of the recorded residual width.
 print("\n--- registration residuals ---")
 for e in manifest["frames"]:
     reg = e["registration"]
+    if reg["residual_dy_px"] is None:
+        shift = "not measured"
+    else:
+        shift = f"dy={reg['residual_dy_px']:+.3f} px, dx={reg['residual_dx_px']:+.3f} px"
     print(
-        f"  {e['dir']}: dy={reg['residual_dy_px']:+.3f} px, dx={reg['residual_dx_px']:+.3f} px, "
+        f"  {e['dir']}: {shift}, "
         f"reliable={reg['residual_reliable']}, reference={reg['reference']}, "
         f"absolute={reg['wcsname']}"
     )

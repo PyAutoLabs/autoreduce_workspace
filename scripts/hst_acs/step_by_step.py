@@ -270,15 +270,16 @@ wired:
   drizzling. The `align` block records which WCS solution each exposure carries, so you can see
   what you trusted.
 
-- **The design intent** is TweakReg as a *deviation trigger*: run it only when a
-  cross-correlation diagnostic shows residual misregistration above ~0.1 pixel. **In the current
-  release that trigger is not wired** — the pipeline always records `tweakreg_run: False`, and
-  the `alignment_tolerance_pix` spec field is read by nothing. If your field shows elongated
-  stars in the mosaic, that is the symptom to look for; the per-frame registration residuals in
-  `individual.py` are the quantitative check.
+- **Checked every run, corrected when it matters.** The pipeline matches the compact sources the
+  exposures share and measures how far each exposure's WCS sits from their mean. If the largest
+  offset is above `alignment_tolerance_pix` (0.1 native pixels), each WCS is shifted by its
+  measured offset, on working copies of the exposures. The `align` block records the offsets and
+  the `decision`. TweakReg itself is not run, so `tweakreg_run` stays `False`. If the exposures
+  share too few sources to measure, nothing is shifted and `decision` says so.
 """
 print("\n--- align block ---")
 print(f"tweakreg_run : {record['align']['tweakreg_run']}")
+print(f"decision     : {record['align'].get('decision')}")
 for exposure, wcsname in record["align"]["wcs_solutions"].items():
     print(f"  {exposure}: {wcsname}")
 

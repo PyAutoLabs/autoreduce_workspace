@@ -260,8 +260,7 @@ cannot stand behind.
 The HST default does not have this problem. `psf_backend="stdpsf"` (tier 2) evaluates the STScI
 focus-diverse library PSF at the lens on every exposure, fits each exposure's focus on whatever
 stars there are, and drizzles it through the same footprint as the science frames (see
-`dials.py`). The frame products (`individual.py`) still record `method: "none"` per star-poor
-frame: the library PSF is not wired into the per-frame products yet.
+`dials.py`). The frame products use the same library PSF, at the lens on each exposure.
 
 If you want route A on a marginal field: try `psf_star_pass="no_cr"` first (it exists exactly to
 rescue marginal fields), then STARRED (robust at low star counts on well-sampled data).

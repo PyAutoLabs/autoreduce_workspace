@@ -142,9 +142,9 @@ and a DQ extension flagging known-bad pixels. That is the input state for everyt
 
 __Stage 3, Alignment__
 
-Identical to ACS: **PyAutoReduce** trusts the archive's Gaia-tied a-priori WCS solutions
-rather than re-running TweakReg, and records a cross-correlation diagnostic per run so drift
-would be caught. The full reasoning — what the archive's WCS solutions are, when re-alignment
+Identical to ACS: **PyAutoReduce** starts from the archive's Gaia-tied a-priori WCS solutions,
+measures how well the exposures agree from the sources they share, and shifts them only when they
+disagree by more than 0.1 native pixels. The full reasoning — what the archive's WCS solutions are, when re-alignment
 would be warranted — is in `hst_acs/step_by_step.py` Stage 3; nothing changes for UVIS.
 
 __Stage 4, Drizzle__

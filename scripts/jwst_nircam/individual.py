@@ -199,28 +199,22 @@ __Registration Residuals and the Reliability Flag__
 
 Joint frame modeling needs to know how well the frames' WCS solutions agree — if frame
 astrometry disagrees at a significant fraction of a pixel, the model must fit per-frame
-offsets. So the packaging *measures* the relative registration: it phase-correlates
-each frame's cutout against a reference frame through the shipped WCS and records the
-residual, per frame, in the manifest's `registration` blocks (alongside the header's
+offsets. So the packaging *measures* the relative registration: it matches the compact
+sources each exposure shares with a reference exposure through the shipped WCS and records the
+median offset, its standard error and the number of sources, per frame, in the manifest's `registration` blocks (alongside the header's
 absolute-catalog metadata — two different things the `registration_note` carefully
 distinguishes).
 
-The JWST validation on this very field taught the measurement some humility, and the
-result is **schema v2's reliability flag**. COSMOS-Web's dither pattern routinely puts
-the ring near a detector *edge*, so some frame cutouts are mostly off-chip mask. Phase
-correlation between two mostly-masked cutouts locks onto the mask geometry, not the
-sky — producing spectacular ~200-pixel fake "residuals" that would terrify anyone who
-read them as astrometry. The fix, recorded per frame:
+Earlier versions correlated the cutouts themselves, which could lock onto the mask or the
+detector instead of the sky and report a large shift that was not there. Sources across the whole
+exposure do not have that problem. What is recorded per frame:
 
-- the reference is the best-covered frame;
-- any pair where more than 20% of pixels are masked is flagged
-  `residual_reliable: false`;
-- the headline `max_registration_residual_px` is computed over *reliable* pairs only —
-  and when no clean pair exists it is an honest **null**, meaning "unmeasured", never a
-  mask artifact dressed up as a shift.
+- `residual_reliable: false`, with **null** residuals, when the two exposures share too few
+  compact sources to measure;
+- the headline `max_registration_residual_px` over the measured frames only, and **null** when
+  there are none. Null means "unmeasured", not zero.
 
-The measurement floor is ~0.1–0.3 px where masked pixels bite the source, so sub-0.1 px
-values are consistent with zero. Practical stance for modeling: treat the shifts as
+Read each residual against its `residual_error_px`. Practical stance for modeling: treat the shifts as
 known when residuals are far below your modeling scale; otherwise free per-frame
 (dy, dx) offsets with priors of the recorded width.
 """
