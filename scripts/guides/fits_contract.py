@@ -280,10 +280,15 @@ These stay in the **detector frame**: rotated, possibly flipped, and with non-sq
 one with an explicit `orientation="native"`. Each frame declares its frame in two places:
 
 - the header WCS of each frame cutout (the exposure's SIP WCS);
-- `frames/manifest.json`, through `target_pixel`. From the joint-inversion epic's phase 1c it
-  will also carry `registration.jacobian_arcsec_per_px` (a 2x2 matrix of east and north
-  arcsec per native pixel, in the same convention as the mosaic matrix above) and
-  `registration.roll_deg`.
+- `frames/manifest.json`, through `target_pixel`, `registration.jacobian_arcsec_per_px` (a 2x2
+  matrix of east and north arcsec per native pixel at the target, in the same convention as the
+  mosaic matrix above) and `registration.roll_deg` (the roll relative to the reference frame).
+  Manifests written before version 3 have only `target_pixel`.
+
+The Jacobian is a linear map, so use it near the target and not across the whole cutout:
+`registration.jacobian_error_px` gives its largest error within 3.5 arcsec and at the cutout
+corners. On ACS F814W these are about 0.08 and 0.5 native pixels. Keck NIRC2 frames record no
+Jacobian, because their header WCS is not trusted.
 
 The consumer is `aa.DatasetModel` (joint inversion), not the north-up import.
 
