@@ -21,7 +21,7 @@ Examples live in `scripts/`, grouped by instrument.
 |---|---|---|
 | Reduce Hubble ACS imaging | [HST ACS](https://github.com/PyAutoLabs/autoreduce_workspace/tree/main/scripts/hst_acs) | F814W mosaic: stars in research, lensing in research; F814W exposures: unresearched |
 | Reduce Hubble WFC3 ultraviolet or visible imaging | [HST WFC3 UVIS](https://github.com/PyAutoLabs/autoreduce_workspace/tree/main/scripts/hst_wfc3_uvis) | Unresearched |
-| Reduce Hubble WFC3 infrared imaging | [HST WFC3 IR](https://github.com/PyAutoLabs/autoreduce_workspace/tree/main/scripts/hst_wfc3_ir) | F160W mosaic: stars failed, lensing failed; F160W exposures: stars in research, lensing in research |
+| Reduce Hubble WFC3 infrared imaging | [HST WFC3 IR](https://github.com/PyAutoLabs/autoreduce_workspace/tree/main/scripts/hst_wfc3_ir) | F160W mosaic: stars failed, lensing failed; F160W exposures: stars passed, lensing in research |
 | Reduce James Webb NIRCam imaging | [JWST NIRCam](https://github.com/PyAutoLabs/autoreduce_workspace/tree/main/scripts/jwst_nircam) | Unresearched |
 | Reduce Keck adaptive-optics imaging | [Keck NIRC2](https://github.com/PyAutoLabs/autoreduce_workspace/tree/main/scripts/keck_nirc2) | Unresearched |
 | Prepare ALMA interferometer data | [ALMA](https://github.com/PyAutoLabs/autoreduce_workspace/tree/main/scripts/alma) | Unresearched |
