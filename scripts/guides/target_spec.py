@@ -80,7 +80,8 @@ spec = TargetSpec(
     final_pixfrac=0.8,              # Drizzle drop size, (0, 1]; smaller = less correlated noise but
                                     # needs richer dithers (see guides/noise_maps.py).
     final_kernel="square",          # Drizzle kernel; published practice varies, so it is a dial.
-    cr_method="driz_cr",            # Cosmic rays: "driz_cr" (STScI stack rejection, default) or
+    cr_method=None,                 # Cosmic rays. None (default) = the instrument's default: "none"
+                                    # on WFC3/IR, "driz_cr" (STScI stack rejection) elsewhere; or
                                     # "deepcr" (per-frame CNN masks; HST ACS/UVIS only, opt-in) or
                                     # "none" (WFC3/IR only: rely on calwf3's own rejection, which
                                     # leaves bright star cores whole).
@@ -245,7 +246,7 @@ for label, kwargs in attempts:
 
 """
 The full rule set: RA within +/-360 and Dec within +/-90 degrees; `final_pixfrac` in (0, 1];
-`cr_method` one of "driz_cr"/"deepcr"/"none", `recentre` None or "light", `psf_star_pass` one of "auto"/"science"/"no_cr" and
+`cr_method` None or one of "driz_cr"/"deepcr"/"none", `recentre` None or "light", `psf_star_pass` one of "auto"/"science"/"no_cr" and
 `noise_calibration` one of "empirical"/"ivm"/"ivm_times_r"; the
 cutout and both PSF shapes two positive integers with the PSF shapes odd; the `alma_sim_*` times
 and frequency positive; and injection all-or-nothing — `inject_image` requires

@@ -46,9 +46,8 @@ WFC3 Data Handbook, https://hst-docs.stsci.edu/wfc3dhb, is the authoritative ref
 - **Cosmic rays are rejected per exposure.** A cosmic-ray hit appears as a discontinuity in
   a pixel's ramp, so the `calwf3` ramp-fitting step (CRCORR) identifies and excludes it
   *within a single exposure*. IR exposures arrive largely CR-cleaned — unlike CCDs, where CR
-  rejection needs multiple overlapping exposures at the drizzle stage. (AstroDrizzle's
-  `driz_cr` still runs on IR stacks, for the residue the ramp fit misses — see
-  `hst_wfc3_ir/step_by_step.py`.)
+  rejection needs multiple overlapping exposures at the drizzle stage. (So AstroDrizzle's
+  `driz_cr` is off by default on IR stacks; `hst_wfc3_ir/step_by_step.py` says why.)
 - **No CTE correction, no `_flc`.** There is no charge transfer across the detector, so
   nothing to correct: the calibrated product is the plain **`_flt`**, and — because the ramp
   fit measures a rate — it is already in **electrons per second**. (CCD `_flc` frames are in
@@ -340,7 +339,7 @@ useful lesson: pixfrac 1.0 or a coarser scale, never a holey dataset.
 The following locations of the workspace are good places to checkout next:
 
 - `scripts/hst_wfc3_ir/step_by_step.py`: the IR calibration stages in detail — reference
-  pixels, ramp fitting, why `driz_cr` still runs, and the WHT-uniformity diagnostic.
+  pixels, ramp fitting, why `driz_cr` is off by default, and the WHT-uniformity diagnostic.
 - `scripts/hst_wfc3_uvis/start_here.py`: the UVIS half of this same lens, with its published
   noise anchor.
 - `scripts/hst_acs/step_by_step.py`: the shared HST machinery both WFC3 channels inherit.

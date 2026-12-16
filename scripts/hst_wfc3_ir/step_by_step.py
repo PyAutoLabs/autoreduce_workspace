@@ -22,7 +22,7 @@ __Contents__
 - **Stage 1, Acquisition:** `_flt` products, `iref` references, and no CTE variant to choose.
 - **Stage 2, Calibration:** The `calwf3` IR chain — from ramps to count-rate images.
 - **Stage 3, Alignment:** Shared with ACS — cross-references only.
-- **Stage 4, Drizzle:** Why `driz_cr` still runs on CR-cleaned exposures, and few-dither reality.
+- **Stage 4, Drizzle:** Why `driz_cr` is off on CR-cleaned exposures, and few-dither reality.
 - **Stage 5, Noise:** The shared recipe on data that is already e-/s, with the fine-grid R.
 - **Stage 6, PSF and Packaging:** Shared with ACS; the 78 ke- saturation delta.
 - **The Reduction:** Run the pipeline and produce the evidence to read.
@@ -114,12 +114,11 @@ __Stage 4, Drizzle__
 The combination stage is the shared AstroDrizzle path (https://hst-docs.stsci.edu/drizzpac),
 with two IR-flavored points worth understanding:
 
-- **`driz_cr` still runs on multi-exposure stacks.** If the ramp fit already rejected the
-  cosmic rays, why keep the median-stack CR flagging? Because ramp fitting is not perfect:
-  hits in the final read interval, grazing hits, and pixels whose ramps were too short after
-  splitting all leave *residue*. This is the defaults-first policy — the instrument team's
-  standard stack processing is kept unless a lensing requirement demands otherwise — with
-  the caveat recorded that it should be revisited if IR reductions ever show over-flagging.
+- **`driz_cr` is off by default.** The ramp fit has already rejected the cosmic rays, and on this
+  undersampled detector the median-stack flagging clips the cores of bright stars. On three
+  SLACS F160W fields, switching it off on aligned exposures improved 19 of 21 stars. The cost is
+  a little residue the ramp fit missed: one to three small artefacts per 18" cutout, none near
+  the lenses. `cr_method="driz_cr"` switches the flagging back on.
 - **Few-dither reality.** Everything about the IR drizzle is governed by how many
   sub-pixel-distinct dither positions the program took. Deep IR programs take four or more,
   which is what makes half-native grids work at all. Snapshots (like this anchor) take few —
@@ -289,7 +288,7 @@ __Wrap Up__
 You have now seen the whole IR pipeline at stage resolution: an acquisition with no CTE
 decision to make, a calibration chain that fits ramps instead of reading charge — rejecting
 cosmic rays per exposure and delivering `_flt` files already in e-/s — a drizzle stage that
-keeps `driz_cr` for the ramp fit's residue and prices fine grids in coverage, a noise stage
+leaves cosmic rays to the ramp fit and prices fine grids in coverage, a noise stage
 whose only IR novelty is the larger fine-grid R, and the diagnostics (WHT uniformity, R, the
 finite-noise guard) that together tell you whether a few-dither IR dataset is shippable at
 your chosen dials.
