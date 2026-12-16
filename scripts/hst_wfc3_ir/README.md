@@ -1,7 +1,7 @@
 # hst_wfc3_ir
 
 <!-- maturity:start -->
-> Maturity: F160W mosaic — stars failed, lensing failed; F160W exposures — stars in research, lensing in research (see autoreduce/maturity.yaml).
+> Maturity: F160W mosaic — stars failed, lensing failed; F160W exposures — stars passed, lensing in research (see autoreduce/maturity.yaml).
 <!-- maturity:end -->
 
 HST WFC3/IR reductions — the infrared HgCdTe channel, which rewrites the CCD rules: no
@@ -23,5 +23,7 @@ Read in order:
    blank-sky scale), and the speckle finding.
 2. `step_by_step.py` — the `calwf3` IR calibration chain and every stage's delta, with the
    WHT-uniformity reading on few-dither data.
+3. `exposure_stars.py` — how well the library PSF fits stars on the individual exposures of
+   three SLACS fields: the evidence behind the "stars passed" status of the F160W exposures.
 
-Both scripts need network access (MAST + CRDS) and the `[hst]` extra (drizzlepac).
+All three scripts need network access (MAST + CRDS) and the `[hst]` extra (drizzlepac).

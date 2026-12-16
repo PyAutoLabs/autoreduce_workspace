@@ -34,7 +34,7 @@ If your AI can't browse GitHub, paste this entire file into the chat as context.
 Maturity of each instrument folder (generated from PyAutoReduce `autoreduce/maturity.yaml`; "proposed" means not yet ruled by a human):
 
 - scripts/hst_acs: F814W mosaic: stars in research, lensing in research; F814W exposures: unresearched
-- scripts/hst_wfc3_ir: F160W mosaic: stars failed, lensing failed; F160W exposures: stars in research, lensing in research
+- scripts/hst_wfc3_ir: F160W mosaic: stars failed, lensing failed; F160W exposures: stars passed, lensing in research
 - scripts/hst_wfc3_uvis: Unresearched
 - scripts/jwst_nircam: Unresearched
 - scripts/keck_nirc2: Unresearched
@@ -54,6 +54,7 @@ Maturity of each instrument folder (generated from PyAutoReduce `autoreduce/matu
 - **Validate a reduction with synthetic-source injection** → [scripts/hst_acs/simulator.py](scripts/hst_acs/simulator.py): Inject an analytic lensed-arc image into the real frames, re-reduce, difference and check flux recovery; also [scripts/hst_wfc3_uvis/simulator.py](scripts/hst_wfc3_uvis/simulator.py), [scripts/jwst_nircam/simulator.py](scripts/jwst_nircam/simulator.py), [scripts/keck_nirc2/simulator.py](scripts/keck_nirc2/simulator.py) and the simobserve route in [scripts/alma/simulator.py](scripts/alma/simulator.py).
 - **Reduce WFC3/UVIS data step by step** → [scripts/hst_wfc3_uvis/step_by_step.py](scripts/hst_wfc3_uvis/step_by_step.py): The UVIS deltas — CTE-corrected `_flc`, post-flash backgrounds, native-scale drizzling.
 - **Reduce WFC3/IR data step by step** → [scripts/hst_wfc3_ir/step_by_step.py](scripts/hst_wfc3_ir/step_by_step.py): Up-the-ramp CR rejection, no CTE, undersampling, and the zero-weight-speckle guard on few-dither data.
+- **Test the WFC3/IR PSF on stars** → [scripts/hst_wfc3_ir/exposure_stars.py](scripts/hst_wfc3_ir/exposure_stars.py): Core residuals of the STScI library PSF on the individual F160W exposures of three SLACS fields.
 - **Reduce JWST/NIRCam step by step** → [scripts/jwst_nircam/step_by_step.py](scripts/jwst_nircam/step_by_step.py): Level-2 `_cal` products, calwebb_image3, read-don't-construct ERR noise, MJy/sr units.
 - **Build a multi-wavelength JWST dataset** → [scripts/jwst_nircam/multi_band.py](scripts/jwst_nircam/multi_band.py): Loop the four COSMOS-Web bands (SW vs LW adapters and shapes) into a multi-band set for joint modeling.
 - **Understand the JWST PSF options** → [scripts/jwst_nircam/psf.py](scripts/jwst_nircam/psf.py): Empirical ePSF vs STARRED vs the STPSF model fallback, SW undersampling, diagnostics in `reduction.json`.
