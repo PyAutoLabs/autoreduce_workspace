@@ -551,6 +551,13 @@ print(sorted(reduction.keys()))
 """
 __Parity__
 
+The reference for ACS is the Sloan Lens ACS Survey (SLACS; Bolton et al. 2008, SLACS V,
+https://arxiv.org/abs/0805.1931), which imaged around 100 galaxy-scale strong lenses, mostly in F814W.
+Its later reductions drizzled the dithered exposures to 0.05" pixels (SLACS IX, Auger et al. 2009),
+and years of mass models and substructure searches were built on them. SDSS J0008-0004 is one of the
+two SLACS lenses **PyAutoReduce** is checked against. For ACS reduction more broadly, see the COSMOS
+pipeline (Koekemoer et al. 2007, https://arxiv.org/abs/astro-ph/0703095).
+
 The pipeline's acceptance method is parity: register a new reduction onto a reference
 sub-pixel-accurately and compare bright-pixel data and noise ratios. The public helper
 `registered_ratios` implements it — the same statistics behind the SLACS validation numbers

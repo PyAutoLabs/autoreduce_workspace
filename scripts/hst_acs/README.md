@@ -10,8 +10,8 @@ other instrument folders teach their *deltas* relative to what is established he
 
 Recommended reading order:
 
-- `start_here.py` — the default pipeline end to end on the SLACS lens SDSS J0008-0004: one
-  frozen `TargetSpec`, one `reduce_target` call, a modeling-ready dataset.
+- `start_here.py` — which F814W product to model, and why: the star evidence (no download needed),
+  then the recommended reduction of the SLACS lens SDSS J0008-0004.
 - `step_by_step.py` — the same reduction dissected stage by stage: MAST/CRDS acquisition, WCS,
   drizzle, noise construction, PSF and packaging, each grounded in the STScI handbooks.
 - `dials.py` — the trade study for the four user-facing dials (`final_scale`, `final_pixfrac`,

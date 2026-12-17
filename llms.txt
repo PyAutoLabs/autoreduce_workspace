@@ -22,7 +22,7 @@ If your AI can't browse GitHub, paste this entire file into the chat as context.
 ## Start here
 
 - [scripts/start_here.py](scripts/start_here.py): Top-level overview — philosophy, output contract, a full SLACS J0008-0004 ACS reduction, provenance walk, loading into PyAutoLens, and routing to every instrument folder.
-- [scripts/hst_acs/start_here.py](scripts/hst_acs/start_here.py): HST ACS/WFC entry point — the default AstroDrizzle pipeline end-to-end on SLACS J0008-0004 (the SLACS quality bar).
+- [scripts/hst_acs/start_here.py](scripts/hst_acs/start_here.py): HST ACS/WFC entry point — why F814W is modeled on the mosaic for now although stars fit better on the exposures, with the star evidence (runs offline), then the recommended reduction of SLACS J0008-0004.
 - [scripts/hst_wfc3_uvis/start_here.py](scripts/hst_wfc3_uvis/start_here.py): HST WFC3/UVIS entry point — SDSS J0252+0039 F390W at native 0.0396"/pix, pixfrac 1.0 (the Bayer et al. dials).
 - [scripts/hst_wfc3_ir/start_here.py](scripts/hst_wfc3_ir/start_here.py): HST WFC3/IR entry point — why F160W is modeled on the individual exposures rather than the mosaic, with the star evidence (runs offline), then one reduction that makes both.
 - [scripts/jwst_nircam/start_here.py](scripts/jwst_nircam/start_here.py): JWST NIRCam entry point — the COSMOS-Web ring through calwebb_image3; surface-brightness MJy/sr units.
