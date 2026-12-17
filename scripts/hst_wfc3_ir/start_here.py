@@ -205,8 +205,10 @@ __What This Does Not Show__
 
 - **It is about F160W.** Filters with a better-sampled PSF behave differently, so don't carry this
   over to ACS. See `scripts/hst_acs/start_here.py`.
-- **Stars test the PSF, not a lens model.** Whether lens models improve by the same amount is still
-  being researched. The status line in this folder's `README.md` keeps the two apart.
+- **Stars test the PSF, not a lens model.** We have fitted one lens, SDSS J1430+4105, with a simple
+  model. Its core was fitted to 0.4% to 0.7% of the peak on the exposures, against 1.4% on the mosaic.
+  More lenses and detailed models are still to come. The status line in this folder's `README.md`
+  keeps stars and lenses apart.
 - **The PSF is slightly worse at the lens.** Here it was evaluated at each star. The one shipped with
   an exposure is evaluated at the lens, where you need it.
 
@@ -309,12 +311,13 @@ is loaded with `orientation="native"`. And the detector's pixels are not square 
 needs a pixel scale for each axis, read from the manifest. A single scale would stretch the lens by
 about 12%; `individual.py` measures this.
 
-Fit the exposures together, one dataset each, with a shared lens model: see
-https://github.com/PyAutoLabs/autolens_workspace/tree/main/scripts/multi_dataset/features/same_wavelength.
+Fit the exposures together, one dataset each, with a shared lens model:
+https://github.com/PyAutoLabs/autolens_workspace/blob/main/scripts/imaging/data_preparation/hst_wfc3_ir_f160w.py
+does this for SDSS J1430+4105.
 
 Let the model shift each exposure a little. Their positions agree to a small fraction of a pixel,
-and a bright lens core is sensitive to even that. Keep the lens centre fixed while you fit the
-shifts, because the two can trade off against each other.
+and a bright lens core is sensitive to even that. Hold either the lens centre or the first
+exposure's position fixed while you fit the shifts, because the two can trade off against each other.
 """
 try:
     import autoarray as aa
@@ -364,6 +367,8 @@ a star's peak unexplained where the exposures leave 0.7%.
 
 Where to go next:
 
+- https://github.com/PyAutoLabs/autolens_workspace/blob/main/scripts/imaging/data_preparation/hst_wfc3_ir_f160w.py:
+  fit a lens model to the four exposures together.
 - `scripts/hst_wfc3_ir/individual.py`: what is in each exposure's folder, and how to use it.
 - `scripts/hst_wfc3_ir/exposure_stars.py`: reproduce the exposure star numbers from the archive.
 - `scripts/hst_wfc3_ir/step_by_step.py`: how the infrared detector works, and each reduction stage.

@@ -200,8 +200,9 @@ the lens, so the lens sits up to half a pixel from the centre, at a different pl
 
 `residual_error_px` says how well the exposures are aligned with each other, in pixels. It is a few
 hundredths here. That sounds small, but a bright lens core is sensitive to it. So start each exposure's
-offset from the position below, and let the model adjust it slightly. Keep the lens centre fixed while
-you fit the offsets, because moving the lens and moving every exposure look the same to a model.
+offset from the position below, and let the model adjust it slightly. Hold one thing still while you fit the
+offsets, because moving the lens and moving every exposure look the same to a model: either the lens
+centre, or the first exposure's offset.
 """
 print("\nLens position relative to the cutout centre, in pixels:")
 centre_y, centre_x = ((size - 1) / 2 for size in manifest["frame_cutout_shape"])
@@ -257,6 +258,8 @@ You have four datasets of the same lens, each with its own noise and PSF, and no
 
 Where to go next:
 
+- https://github.com/PyAutoLabs/autolens_workspace/blob/main/scripts/imaging/data_preparation/hst_wfc3_ir_f160w.py:
+  a lens model fitted to these four exposures, with the offsets free.
 - https://github.com/PyAutoLabs/autolens_workspace/tree/main/scripts/multi_dataset/features/same_wavelength:
   fit several exposures in one filter with a shared lens model.
 - https://github.com/PyAutoLabs/autolens_workspace/tree/main/scripts/multi_dataset/features/dataset_offsets:
