@@ -7,7 +7,9 @@ The one maturity record is ``autoreduce/maturity.yaml`` in PyAutoReduce
 
 - ``README.md``: the "Find Your Examples" table, with a Status column;
 - ``scripts/<instrument>/README.md``: a one-sentence banner under the title;
-- ``llms.txt``: one status line per instrument after the "Start here" list.
+- ``llms.txt``: one status line per instrument after the "Start here" list;
+- ``scripts/start_here.py``: the "Find Your Instrument" table, one line per
+  reduction, padded so it reads as plain text.
 
 Nothing outside the markers is touched (markers are inserted on the first
 ``--write``). Never hand-edit the marked text: change the record and rerun.
@@ -142,6 +144,22 @@ def llms(text: str, rows, allow_insert: bool = True) -> str:
     return _replace_or_insert(text, "\n".join(lines), insert, "llms.txt", allow_insert)
 
 
+def start_here(text: str, rows) -> str:
+    cells = [("Data", "Start here", "Reduction", "Stars", "Lensing")]
+    for folder, _, label in TABLE:
+        for row in (r for r in rows if r.instrument == folder):
+            name = "all" if row.filter == "any" else f"{row.filter} {row.product}"
+            path = f"`scripts/{folder}/start_here.py`"
+            cells.append((label, path, name, row.bar1_stars.label, row.bar2_lensing.label))
+    widths = [max(len(line[i]) for line in cells) for i in range(len(cells[0]))]
+    cells.insert(1, tuple("-" * width for width in widths))
+    body = "\n".join(
+        "| " + " | ".join(cell.ljust(width) for cell, width in zip(line, widths)) + " |" for line in cells
+    )
+    # Never inserted: the script's own markers say where the table goes.
+    return _replace_or_insert(text, body, None, "scripts/start_here.py", allow_insert=False)
+
+
 def surfaces(root: Path = ROOT, allow_insert: bool = True) -> dict:
     """Return {path: (current text, expected text)} for every surface."""
     _check_inventory(INSTRUMENTS)
@@ -157,6 +175,9 @@ def surfaces(root: Path = ROOT, allow_insert: bool = True) -> dict:
     path = root / "llms.txt"
     text = path.read_text(encoding="utf-8")
     out[path] = (text, llms(text, rows, allow_insert))
+    path = root / "scripts" / "start_here.py"
+    text = path.read_text(encoding="utf-8")
+    out[path] = (text, start_here(text, rows))
     return out
 
 

@@ -6,7 +6,7 @@
 # runners have neither network access to the archives nor the heavy stacks
 # installed, so almost no script runs in smoke tests: every entry below is
 # commented out, with the blocking dependency cited per entry, except
-# guides/fits_contract.py, which runs offline. The two offline
+# start_here.py and guides/fits_contract.py, which run offline. The two offline
 # guides (guides/target_spec.py, most of guides/noise_maps.py) are the first
 # candidates to enable once an autoreduce install lands in the smoke image.
 #
@@ -15,10 +15,11 @@
 # commented with its reason.
 
 # --- Top level -------------------------------------------------------------
-# scripts/start_here.py                    # requires MAST network + drizzlepac (full ACS reduction)
+# The map runs offline: it builds a TargetSpec and prints the maturity record.
+scripts/start_here.py
 
 # --- Guides ----------------------------------------------------------------
-# scripts/guides/output_contract.py        # offline, but reads output/ produced by scripts/start_here.py (clean-exits without it); needs autoreduce installed
+# scripts/guides/output_contract.py        # offline, but reads output/ produced by scripts/hst_acs/start_here.py (clean-exits without it); needs autoreduce installed
 # scripts/guides/noise_maps.py             # offline (pure numpy/astropy demos); needs autoreduce installed — enable first
 # scripts/guides/target_spec.py            # offline (spec construction only); needs autoreduce installed — enable first
 # fits_contract.py runs offline: a synthetic known-answer plus an autoarray orientation="wcs" load;

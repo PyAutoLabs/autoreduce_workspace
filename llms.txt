@@ -12,16 +12,17 @@ If your AI can't browse GitHub, paste this entire file into the chat as context.
 
 ## New to data reduction?
 
-- [scripts/start_here.py](scripts/start_here.py): Why reduction quality (PSF accuracy, honest
-  noise maps) decides lens-modeling quality, the declarative `TargetSpec` philosophy, and a
-  complete HST/ACS reduction of a SLACS lens — the single best first read.
+- [scripts/start_here.py](scripts/start_here.py): The map, and the best first read — which script to
+  open for each telescope, how far each reduction is proven, which product to model, and how every
+  reduction works (runs offline in seconds).
+- [scripts/hst_acs/start_here.py](scripts/hst_acs/start_here.py): The first full reduction to run.
 - [autolens_workspace](https://github.com/PyAutoLabs/autolens_workspace): The modeling workspace
   these datasets feed; its `imaging/data_preparation` examples state the standards every product
   here satisfies.
 
 ## Start here
 
-- [scripts/start_here.py](scripts/start_here.py): Top-level overview — philosophy, output contract, a full SLACS J0008-0004 ACS reduction, provenance walk, loading into PyAutoLens, and routing to every instrument folder.
+- [scripts/start_here.py](scripts/start_here.py): Top-level map — status table of every instrument, mosaic or exposures, why the PSF and noise map matter, and how a `TargetSpec` becomes a dataset (runs offline).
 - [scripts/hst_acs/start_here.py](scripts/hst_acs/start_here.py): HST ACS/WFC entry point — why F814W is modeled on the mosaic for now although stars fit better on the exposures, with the star evidence (runs offline), then the recommended reduction of SLACS J0008-0004.
 - [scripts/hst_wfc3_uvis/start_here.py](scripts/hst_wfc3_uvis/start_here.py): HST WFC3/UVIS entry point — SDSS J0252+0039 F390W at native 0.0396"/pix, pixfrac 1.0 (the Bayer et al. dials).
 - [scripts/hst_wfc3_ir/start_here.py](scripts/hst_wfc3_ir/start_here.py): HST WFC3/IR entry point — why F160W is modeled on the individual exposures rather than the mosaic, with the star evidence (runs offline), then one reduction that makes both.
@@ -106,7 +107,9 @@ A chat assistant can route to the right file, explain reduction concepts (drizzl
 noise, ePSFs, visibility weights), review pasted scripts / tracebacks / `reduction.json` records,
 and draft `TargetSpec` declarations. It CANNOT run a reduction: every reduction needs network
 access to the archives (MAST, KOA, ALMA), the instrument's heavy dependency stack (drizzlepac,
-jwst, casatools), gigabytes of cache space and real runtime — all on the user's machine. The two
-offline exceptions are `scripts/guides/target_spec.py` and most of `scripts/guides/noise_maps.py`.
+jwst, casatools), gigabytes of cache space and real runtime — all on the user's machine. The
+offline exceptions are `scripts/start_here.py`, `scripts/guides/target_spec.py` and most of
+`scripts/guides/noise_maps.py`; `scripts/hst_acs/start_here.py` and `scripts/hst_wfc3_ir/start_here.py`
+show their star evidence offline.
 For sustained editing and execution, point the user to a local coding agent (Claude Code / Codex)
 run from the workspace root.

@@ -94,7 +94,7 @@ jobs:
           set -e
           cd autoreduce_workspace
           export MPLCONFIGDIR=/tmp/matplotlib
-          for s in scripts/guides/target_spec.py scripts/guides/noise_maps.py scripts/guides/fits_contract.py scripts/hst_acs/dials.py; do
+          for s in scripts/start_here.py scripts/guides/target_spec.py scripts/guides/noise_maps.py scripts/guides/fits_contract.py scripts/hst_acs/dials.py; do
             echo "::group::$s"
             python "$s"
             echo "::endgroup::"

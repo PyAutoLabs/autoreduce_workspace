@@ -280,7 +280,7 @@ reproducibility story, the dial studies — follows from that one design decisio
 The following locations of the workspace are good places to checkout next:
 
 - `dataset/README.md`: the one-YAML-per-target convention for committing your sample's specs.
-- `scripts/start_here.py`: the spec above driving a real end-to-end reduction.
+- `scripts/hst_acs/start_here.py`: the spec above driving a real end-to-end reduction.
 - `scripts/hst_acs/dials.py`: `dataclasses.replace` variants powering a real drizzle trade study.
 - `scripts/guides/output_contract.py`: where the spec reappears verbatim inside `reduction.json`.
 

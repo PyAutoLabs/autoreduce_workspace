@@ -14,7 +14,7 @@ it completely. This guide covers:
 
 Almost everything here runs offline. The noise helpers are pure functions, so the guide
 demonstrates them on synthetic arrays. Only the final closure section reads real data (the
-output of `scripts/start_here.py`), and it is skipped if that output is missing, so the script
+output of `scripts/hst_acs/start_here.py`), and it is skipped if that output is missing, so the script
 always runs to the end.
 
 __Contents__
@@ -301,7 +301,7 @@ On real data the measurement is recorded for you: every HST provenance carries
 `empirical_background_rms`, and the JWST read-don't-construct path records an equivalent
 `sky_over_err_floor` consistency ratio. A large disagreement there means the upstream ERR model
 and the sky disagree, which must be investigated, never absorbed. If you have run
-`scripts/start_here.py`, we can read the real SLACS reduction:
+`scripts/hst_acs/start_here.py`, we can read the real SLACS reduction:
 """
 WORKSPACE = Path(__file__).resolve().parents[2]
 out_dir = WORKSPACE / "output" / "slacs0008-0004"
@@ -325,11 +325,11 @@ if (out_dir / "reduction.json").exists():
               "(near 1; the cutout is not all blank sky)")
     else:
         print("  no blank_sky block in this record: it predates noise_calibration; re-run "
-              "scripts/start_here.py")
+              "scripts/hst_acs/start_here.py")
 else:
     print(
         "Real-data closure skipped: no output at output/slacs0008-0004 — run "
-        "scripts/start_here.py (network required) to produce it. Everything above ran offline."
+        "scripts/hst_acs/start_here.py (network required) to produce it. Everything above ran offline."
     )
 
 """
@@ -361,5 +361,5 @@ The following locations of the workspace are good places to checkout next:
 - `scripts/guides/output_contract.py`: where the noise map sits in the full product contract.
 
 This guide needs no network: the demonstrations are synthetic, and the single real-data section
-is skipped cleanly when `scripts/start_here.py` has not been run.
+is skipped cleanly when `scripts/hst_acs/start_here.py` has not been run.
 """

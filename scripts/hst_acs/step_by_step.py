@@ -558,11 +558,16 @@ and years of mass models and substructure searches were built on them. SDSS J000
 two SLACS lenses **PyAutoReduce** is checked against. For ACS reduction more broadly, see the COSMOS
 pipeline (Koekemoer et al. 2007, https://arxiv.org/abs/astro-ph/0703095).
 
-The pipeline's acceptance method is parity: register a new reduction onto a reference
+The idea is that a reduction is right when the science does not change: a lens model fitted to the new
+dataset should give the same answer as one fitted to the old. The pipeline's acceptance method is
+parity: register a new reduction onto a reference
 sub-pixel-accurately and compare bright-pixel data and noise ratios. The public helper
 `registered_ratios` implements it — the same statistics behind the SLACS validation numbers
 (data ratio ~0.96 against the legacy SLACS dataset; noise a few per cent above the legacy
-maps, 1.02 to 1.05 in a 0.5" to 3" annulus, with the default blank-sky noise calibration).
+maps, 1.02 to 1.05 in a 0.5" to 3" annulus, with the default blank-sky noise calibration). On the lenses
+compared, the new mosaics hold 4% to 6% less flux than the old ones (ratios of 0.94 to 0.96). This is a
+known difference between today's CTE-corrected `_flc` exposures with AstroDrizzle and the older
+reduction, and we report it here instead of tuning it away.
 
 Parity needs a reference. If you have run `dials.py` (which writes a second reduction of this
 target at different drizzle dials), we compare against it; otherwise this section skips —
