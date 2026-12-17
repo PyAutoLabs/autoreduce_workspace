@@ -32,11 +32,11 @@ __Contents__
 - **The _crf Frames:** Why frames come from outlier_detection's flagged products, not raw `_cal` files.
 - **The Run:** Reduce with frame products enabled.
 - **The DQ Policy — DO_NOT_USE Only:** Why JWST frame masking differs fundamentally from HST's.
-- **Manifest Walk — Schema v2:** Units, sky subtraction, source family, per-frame entries.
+- **Manifest Walk:** Units, sky subtraction, source family, per-frame entries.
 - **Registration Residuals and the Reliability Flag:** The edge-of-detector story and the honest null.
 - **Per-Frame PSFs and the STPSF Fallback:** Tier-1 ePSF per frame, Tier 2b when stars run out.
 - **Frame-Level Caveats:** The artifacts that arrive unmitigated.
-- **Loading a Frame:** Each frame pair is a native-scale `aa.Imaging` in the detector frame; its WCS says where the sky is.
+- **Loading a Frame:** Each frame pair is an `aa.Imaging` in the detector frame, with a pixel scale for each axis.
 - **Wrap Up:** Where to go next.
 
 __Imports__
@@ -156,12 +156,12 @@ also sets in the `_crf` products — means bad. The manifest's `dq_semantics` bl
 this out per reduction, including what bits 1 (DO_NOT_USE) and 4 (JUMP_DET) mean, so
 the policy travels with the data.
 
-__Manifest Walk — Schema v2__
+__Manifest Walk__
 
 The frames manifest (`frames/manifest.json`) is the contract for everything in the
 folder. The header fields worth knowing:
 
-- `version: 2` — the schema generation (v2 generalised the HST-era manifest to JWST).
+- `version` — the version of the manifest's layout. This script needs 6 or later.
 - `data_units` — **"MJy/sr"**: frames keep their native surface-brightness units,
   matching the mosaic (defaults-first; the packaging is loud if exposures arrive with
   heterogeneous units).
@@ -171,8 +171,10 @@ folder. The header fields worth knowing:
   writes down the number and the keyword it came from.
 - `source` — which input family the frames were cut from: the `_crf` outlier-flagged
   products (normal case) or the `_cal` fallback with its recorded absence.
-- `frame_cutout_shape` / `native_scale` — the per-frame geometry: native pixels, no
-  resampling.
+- `frame_cutout_shape` — the size of each cutout, in native pixels: nothing is resampled.
+- `native_scale` — the channel's nominal pixel scale, and not for loading a frame. NIRCam
+  pixels are not quite square, so each frame has its own `pixel_scales_arcsec`, in
+  `[y, x]` order.
 - `cr_method` — for JWST: ramp-level jump detection plus image3 outlier_detection via
   the `_crf` DQ; there is no deepCR model for JWST and none is needed.
 """
@@ -182,7 +184,7 @@ print("Manifest version:", manifest["version"])
 print("Data units:", manifest["data_units"])
 print("Source family:", manifest["source"])
 print("Frame cutout shape:", manifest["frame_cutout_shape"])
-print("Native scale:", manifest["native_scale"], '"/pixel')
+print("Native scale (nominal):", manifest["native_scale"], '"/pixel')
 print("CR method:", manifest["cr_method"])
 print("DQ policy:", manifest["dq_semantics"]["policy"])
 
@@ -193,6 +195,7 @@ print(
     f"{first['sky_subtracted']} ({first['sky_keyword']}), "
     f"{first['n_masked_pixels']} masked px, psf method {first['psf'].get('method')}"
 )
+print("  pixel scales (y, x):", first["pixel_scales_arcsec"], '"/pixel')
 
 """
 __Registration Residuals and the Reliability Flag__
@@ -268,8 +271,11 @@ undersampled SW data and substructure/shear-grade measurements.
 
 __Loading a Frame__
 
-Each frame folder is itself a valid imaging dataset at the native pixel scale —
-`data.fits` + `noise_map.fits` (+ `psf.fits` where viable). Joint fitting then means
+Each frame folder is itself a valid imaging dataset: `data.fits` + `noise_map.fits`
+(+ `psf.fits` where viable). Load it with its two pixel scales from the manifest. Within
+2.5" of the lens that keeps positions right to about 0.005", where the single
+`native_scale` can be wrong by up to 0.04". These numbers come from STScI's published
+detector geometry, not from a real exposure. Joint fitting then means
 one `Analysis` per frame, summed — with the mass model shared and, if the registration
 residuals warrant, per-frame offsets free (in **PyAutoLens**, which loads each frame with
 `al.Imaging.from_fits`). The check below loads one frame with **PyAutoArray**.
@@ -295,16 +301,18 @@ if aa is not None:
     if loadable:
         entry = loadable[0]
         frame_dir = frames_dir / entry["dir"]
+        pixel_scales = tuple(entry["pixel_scales_arcsec"])
         frame_dataset = aa.Imaging.from_fits(
             data_path=frame_dir / "data.fits",
             noise_map_path=frame_dir / "noise_map.fits",
             psf_path=frame_dir / "psf.fits",
-            pixel_scales=manifest["native_scale"],  # native pixels — no resampling anywhere
+            pixel_scales=pixel_scales,  # (y, x), from the manifest.
             orientation="native",  # detector frame: rows as on disk, never "wcs" for a frame product.
         )
         print(
             f"Loaded frame {entry['dir']} in the detector frame as aa.Imaging: shape "
-            f"{frame_dataset.data.shape_native} at {manifest['native_scale']}\"/pixel."
+            f"{frame_dataset.data.shape_native}, pixels {pixel_scales[0]:.4f}\" by "
+            f"{pixel_scales[1]:.4f}\" (y, x)."
         )
 
         from astropy.wcs import WCS

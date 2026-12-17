@@ -156,27 +156,18 @@ print(f"Plot saved to: {plot_path}")
 __Pixel Scales__
 
 The infrared detector is tilted to the light that reaches it, so its pixels cover rectangles of sky,
-not squares. The manifest gives the exact mapping at the lens: `jacobian_arcsec_per_px` holds how far
-east and north you move, in arcseconds, for a step of one pixel along x and along y.
-
-The length of each step is the pixel scale along that axis. **PyAutoArray** and **PyAutoLens** take the
-pair in (y, x) order.
+not squares. The manifest gives each exposure's `pixel_scales_arcsec` at the lens, in the (y, x) order
+that **PyAutoArray** and **PyAutoLens** take.
 """
-
-
-def pixel_scales_from(entry):
-    """The exposure's (y, x) pixel scales in arcseconds."""
-    (east_x, east_y), (north_x, north_y) = entry["registration"]["jacobian_arcsec_per_px"]
-    return float(np.hypot(east_y, north_y)), float(np.hypot(east_x, north_x))
-
-
-pixel_scales = pixel_scales_from(manifest["frames"][0])
+pixel_scales = entry["pixel_scales_arcsec"]
 print(f"\nPixel scales (y, x): {pixel_scales[0]:.4f}\", {pixel_scales[1]:.4f}\"")
 
 """
 This script measures how much it matters. It takes every pixel within 2.5" of the lens, works out its
-position from the pixel scales, and compares it with the position from the manifest's mapping. A
-rotation is allowed, because the exposure keeps the orientation of the telescope.
+position from the pixel scales, and compares it with the exact position. That comes from the
+manifest's `jacobian_arcsec_per_px`, which holds how far east and north you move for a step of one
+pixel along x and along y. A rotation is allowed, because the exposure keeps the orientation of the
+telescope.
 """
 
 
@@ -244,7 +235,7 @@ if aa is not None:
     print()
     for entry in manifest["frames"]:
         folder = frames_dir / entry["dir"]
-        scales = pixel_scales_from(entry)
+        scales = tuple(entry["pixel_scales_arcsec"])
         dataset = aa.Imaging.from_fits(
             data_path=folder / "data.fits",
             noise_map_path=folder / "noise_map.fits",
