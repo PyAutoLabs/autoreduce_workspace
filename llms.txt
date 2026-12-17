@@ -33,7 +33,7 @@ If your AI can't browse GitHub, paste this entire file into the chat as context.
 <!-- maturity:start -->
 Maturity of each instrument folder (generated from PyAutoReduce `autoreduce/maturity.yaml`; "proposed" means not yet ruled by a human):
 
-- scripts/hst_acs: F814W mosaic: stars in research, lensing in research; F814W exposures: unresearched
+- scripts/hst_acs: F814W mosaic: stars in research, lensing in research; F814W exposures: stars in research, lensing unresearched
 - scripts/hst_wfc3_ir: F160W mosaic: stars failed, lensing failed; F160W exposures: stars passed, lensing in research
 - scripts/hst_wfc3_uvis: Unresearched
 - scripts/jwst_nircam: Unresearched
