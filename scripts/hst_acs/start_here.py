@@ -249,8 +249,8 @@ the settings we recommend for F814W:
 `dials.py` explains the choices and the alternatives, and `psf.py` covers the PSF. The one setting we
 add is `validate_exposures=True`, which repeats the star test above on your own data.
 
-The first run downloads about 0.5 GB of exposures and calibration files from the archive, and takes
-10 to 30 minutes. After that it takes a few minutes. Set `AUTOREDUCE_OFFLINE=1` to stop here instead.
+The first run downloads the exposures and calibration files from the archive. Allow ten minutes to an
+hour, depending on how busy the archive is. After that it takes a few minutes. Set `AUTOREDUCE_OFFLINE=1` to stop here instead.
 """
 if os.environ.get("AUTOREDUCE_OFFLINE") == "1":
     print("AUTOREDUCE_OFFLINE=1: the evidence ran, and the reduction was skipped.")
