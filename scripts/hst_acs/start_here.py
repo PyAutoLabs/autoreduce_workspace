@@ -226,9 +226,11 @@ __What This Does Not Show__
   most of a lens galaxy and its arcs, is less sensitive to a PSF error. Expect the problem in the
   galaxy's core and in compact lensed images.
 - **No lens has been modeled on F814W exposures.** We can't say how much a lens model would gain.
-- **Lens models on the mosaic are still being tested.** On an earlier version of this reduction, with
-  a different PSF, a known dark subhalo in SDSS J0946+1006 was recovered. That has not been repeated
-  with today's default PSF.
+- **Lens models on the mosaic are still being tested.** A known dark subhalo in SDSS J0946+1006 was
+  recovered from an earlier version of this reduction, both with an older PSF and with an STScI library
+  PSF made in much the same way as today's default. It has not been repeated with the PSF that
+  **PyAutoReduce** itself now makes. With that PSF we have made one simple fit, of SDSS J1430+4105. Its
+  Einstein radius, 1.464", agrees with the 1.465" of our detailed model.
 - **Two puzzles are open.** In SDSS J1430+4105 stars are fitted less well than in the other fields,
   on the exposures too. And lens galaxy cores fit slightly worse on our mosaics than on the original
   SLACS ones.
@@ -375,7 +377,8 @@ or a compact image as the PSF, not as new physics.
 
 Where to go next:
 
-- Model this lens: https://github.com/PyAutoLabs/autolens_workspace/blob/main/scripts/imaging/start_here.py.
+- Fit a lens model to an F814W mosaic:
+  https://github.com/PyAutoLabs/autolens_workspace/blob/main/scripts/imaging/data_preparation/hst_acs_f814w.py.
 - `scripts/hst_acs/step_by_step.py`: the same reduction, one stage at a time.
 - `scripts/hst_acs/psf.py`: how the PSF is made, and how to judge it.
 - `scripts/hst_acs/dials.py`: the drizzle settings, and what other surveys chose.
