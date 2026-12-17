@@ -334,6 +334,10 @@ axes[1].set_title("noise map (e-/s)")
 fig.colorbar(image, ax=axes[1], fraction=0.046)
 axes[2].imshow(np.arcsinh(psf / psf.max() * 100), origin="lower", cmap="magma")
 axes[2].set_title("PSF (arcsinh)")
+for axis in axes:
+    axis.set_xticks([])
+    axis.set_yticks([])
+fig.tight_layout()
 plot_path = out_dir / "plots" / "start_here_products.png"
 plot_path.parent.mkdir(parents=True, exist_ok=True)
 fig.savefig(plot_path, dpi=120)
