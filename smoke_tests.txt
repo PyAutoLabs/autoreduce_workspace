@@ -26,7 +26,7 @@
 scripts/guides/fits_contract.py
 
 # --- HST ACS/WFC -----------------------------------------------------------
-# scripts/hst_acs/start_here.py            # requires MAST network + CRDS sync + drizzlepac
+# scripts/hst_acs/start_here.py            # the reduction requires MAST network + CRDS sync + drizzlepac; CI runs its offline evidence section with AUTOREDUCE_OFFLINE=1 (.github/workflows/smoke_tests.yml)
 # scripts/hst_acs/step_by_step.py          # requires MAST network + CRDS sync + drizzlepac
 # scripts/hst_acs/individual.py            # requires MAST network + drizzlepac + deepCR ([frames] extra)
 # scripts/hst_acs/psf.py                   # requires MAST network + drizzlepac + photutils star field

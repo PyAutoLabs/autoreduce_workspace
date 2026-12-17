@@ -39,6 +39,7 @@ __Contents__
 - **Model PSFs In The Literature:** TinyTim and focus-diverse ePSF libraries.
 - **Quality Diagnostics:** fwhm_pix, n_stars_used, moment FWHM — and the FWHM-definition wart.
 - **The Drizzled-PSF Invariant:** Why the delivered PSF matches the mosaic geometry, always.
+- **One PSF, One Position:** Why the drizzled PSF is only exact where it was made.
 - **psf.fits vs psf_full.fits:** The compact kernel and the wings.
 - **Plots:** The PSF at log stretch, and its radial profile.
 - **Wrap Up:** Where to go next in the workspace.
@@ -324,6 +325,18 @@ drizzled image is simply the wrong kernel, and every path in **PyAutoReduce** ho
 construction: mosaic stars are measured on a same-geometry drizzle pass, the `no_cr` star pass
 reuses the exact science grid, and the frame-combined route (`individual.py`) applies the
 drizzle drop and WCS geometry to the per-frame ePSFs explicitly.
+
+__One PSF, One Position__
+
+Drizzling like the data has a catch: the result depends on where you do it. Each exposure's pixels
+line up differently with the mosaic's pixels from one place to the next, so the drizzled PSF changes
+too, even where the telescope's own PSF does not. A dataset ships one PSF, made at the mosaic pixel
+nearest the lens.
+
+`start_here.py` measures what this costs on bright stars: the same mosaic pixels are fitted far better
+by a PSF drizzled at the star than by the one made at the lens. Lens models use one PSF for the whole
+image, so they carry this error wherever the light is sharp. The exposures don't have the problem,
+because nothing is resampled.
 
 __psf.fits vs psf_full.fits__
 
