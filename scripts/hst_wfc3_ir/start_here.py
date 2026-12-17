@@ -323,15 +323,12 @@ except ImportError:
     print("PyAutoArray is not installed, so loading is skipped. Try `pip install autoarray`.")
 
 if aa is not None:
-    # Each column is the (east, north) step in arcseconds for one pixel along x, then along y.
-    step_x, step_y = np.array(entry["registration"]["jacobian_arcsec_per_px"]).T
-    pixel_scales = (float(np.hypot(*step_y)), float(np.hypot(*step_x)))
-
+    pixel_scales = tuple(entry["pixel_scales_arcsec"])  # (y, x)
     dataset = aa.Imaging.from_fits(
         data_path=frame_dir / "data.fits",
         noise_map_path=frame_dir / "noise_map.fits",
         psf_path=frame_dir / "psf.fits",
-        pixel_scales=pixel_scales,  # (y, x)
+        pixel_scales=pixel_scales,
         orientation="native",
     )
     print(

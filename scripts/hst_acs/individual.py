@@ -20,6 +20,10 @@ that idea as a first-class packaging mode: set `frame_products=True` and every c
 chip that covers the target ships as its own modeling-ready `al.Imaging` dataset, alongside (not
 instead of) the mosaic.
 
+**One limit for ACS:** its pixels are skewed on the sky, and **PyAutoLens** can't describe a skewed
+pixel when it loads a frame. Positions near the lens are then wrong by up to about 0.12", more than
+two pixels. Until that changes, model the mosaic for ACS. `Load A Frame` below explains.
+
 This script runs that mode on the SLACS anchor, then walks everything it produces: the `frames/`
 tree, the manifest, the per-frame noise (ERR-based, no R — the whole point), the deepCR cosmic
 ray masks, the per-frame PSFs and their drop-convolution combination, and the registration
@@ -43,7 +47,7 @@ __Contents__
 - **Per-Frame PSFs:** Native ePSFs per chip, and the honest star-poor outcome.
 - **The Frame-Combined Mosaic PSF:** `psf_from_frames` and the drop-convolution combine.
 - **Registration Residuals:** Measured frame-to-frame alignment, and its reliability flag.
-- **Load A Frame:** Each frame pair loads at native scale in the detector frame; its WCS says where the sky is.
+- **Load A Frame:** Check that a frame opens, and why ACS positions need more than a pixel scale.
 - **Wrap Up:** Where to go next in the workspace.
 
 __Imports__
@@ -152,7 +156,8 @@ __Manifest Walk__
 - `frame_cutout_shape` — the native-pixel stamp shape, derived from the mosaic dials
   (`cutout_shape * final_scale / native_scale`, odd-forced): the same sky footprint as the
   mosaic cutout, no new user dial.
-- `native_scale` — 0.05 arcsec/pix for ACS/WFC; the pixel scale every frame loads at.
+- `native_scale` — 0.05 arcsec/pix for ACS/WFC. This is the instrument's nominal scale, and is not
+  for loading a frame: each entry in `frames` has its own pixel scales (see `Load A Frame`).
 - `data_units` — e-/s: each SCI/ERR chip is converted from electrons so frames and mosaic share
   the cps flux scale.
 - `cr_method` — the per-frame CR machinery (deepCR on ACS; see below).
@@ -165,7 +170,7 @@ manifest = json.loads((frames_dir / "manifest.json").read_text())
 print("\n--- manifest (top level) ---")
 print(f"version                     : {manifest['version']}")
 print(f"frame_cutout_shape          : {manifest['frame_cutout_shape']}")
-print(f"native_scale                : {manifest['native_scale']}")
+print(f"native_scale (nominal)      : {manifest['native_scale']}")
 print(f"data_units                  : {manifest['data_units']}")
 print(f"cr_method                   : {manifest['cr_method']}")
 print(f"driz_cr_run                 : {manifest['driz_cr_run']}")
@@ -376,9 +381,23 @@ print(f"headline: max residual {manifest['max_registration_residual_px']} px")
 """
 __Load A Frame__
 
-Each frame pair loads as an imaging dataset at the native pixel scale from the manifest — and,
-because of the masked-by-noise convention, needs no mask file for its DQ/CR/off-chip pixels.
-**PyAutoLens** loads the same files with `al.Imaging.from_fits`.
+The load below is a check that a frame's files open as an imaging dataset. Because of the
+masked-by-noise convention, it needs no mask file for the DQ/CR/off-chip pixels. **PyAutoLens** loads
+the same files with `al.Imaging.from_fits`.
+
+The manifest gives each frame's pixel shape at the lens:
+
+- `pixel_scales_arcsec` — the pixel scales as `[y, x]`, about 0.0486" by 0.0493".
+- `pixel_axes_angle_deg` — the angle on the sky between the two pixel axes. A rectangular pixel has
+  90 degrees. ACS has about 85, so its pixels are skewed.
+
+We load with the two scales, but they can't describe the skew. Within 2.5" of the lens, positions are
+still wrong by up to about 0.12", even after the best rotation. With the single `native_scale` the
+error is up to about 0.18".
+
+For positions near the lens, use `registration.jacobian_arcsec_per_px`. It is the 2x2 matrix that
+turns a step of (x, y) pixels from `target_pixel` into (east, north) arcseconds, skew included. The
+check below prints the sky position of one pixel this way.
 
 A frame is **not** north up. It stays in the detector frame: rotated by the telescope roll and
 the chip's orientation, exactly as the exposure was taken, because rotating it would resample
@@ -405,7 +424,7 @@ if aa is not None:
         data_path=frame_dir / "data.fits",
         noise_map_path=frame_dir / "noise_map.fits",
         psf_path=frame_dir / "psf.fits" if (frame_dir / "psf.fits").exists() else None,
-        pixel_scales=manifest["native_scale"],  # Native ACS pixels — 0.05"/pix, from the manifest.
+        pixel_scales=tuple(entry["pixel_scales_arcsec"]),  # (y, x); leaves out the skew.
         orientation="native",  # detector frame: rows as on disk, never "wcs" for a frame product.
     )
     print(f"\nLoaded frame {entry['dir']} in the detector frame with PyAutoArray: shape "
@@ -418,10 +437,11 @@ if aa is not None:
     y_axis_pa = np.degrees(np.arctan2(jacobian[0, 1], jacobian[1, 1]))
     print(f"target_pixel (x, y) from the manifest: {entry['target_pixel']}")
     print(f"frame +y axis points {y_axis_pa:.2f} deg east of north (header WCS); not north up.")
-    print(
-        "Fit all frames simultaneously by creating one analysis per frame and summing the\n"
-        "likelihoods — see the autolens_workspace multi-dataset examples for the pattern."
-    )
+    print(f"angle between the pixel axes: {entry['pixel_axes_angle_deg']:.2f} deg (90 = no skew)")
+
+    step = np.array([20.0, 20.0])  # (x, y) pixels from the lens.
+    east, north = np.array(entry["registration"]["jacobian_arcsec_per_px"]) @ step
+    print(f"20 pixels along x and y from the lens: {east:+.3f}\" east, {north:+.3f}\" north")
 
 """
 __Wrap Up__
@@ -429,7 +449,11 @@ __Wrap Up__
 You now have both representations of the same photons: one drizzled mosaic (convenient, one
 PSF, one dataset — but correlated noise, scalar-corrected) and N native frames (uncorrelated
 noise, exact per-frame PSFs, registration shipped as information — but N datasets to model
-jointly). Which to use is a modeling decision; the reduction ships both honestly.
+jointly).
+
+For ACS, model the mosaic for now. A joint fit of the frames needs the full matrix for each one, and
+loading with pixel scales leaves the skew out. WFC3/IR and NIRCam pixels are close to rectangular, so
+their frames can be fitted together: see `scripts/hst_wfc3_ir/individual.py`.
 
 The following locations of the workspace are good places to checkout next:
 
