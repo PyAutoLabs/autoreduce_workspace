@@ -387,13 +387,13 @@ the same files with `al.Imaging.from_fits`.
 
 The manifest gives each frame's pixel shape at the lens:
 
-- `pixel_scales_arcsec` — the pixel scales as `[y, x]`, about 0.0487" by 0.0493".
+- `pixel_scales_arcsec` — the pixel scales as `[y, x]`, about 0.0486" by 0.0493".
 - `pixel_axes_angle_deg` — the angle on the sky between the two pixel axes. A rectangular pixel has
   90 degrees. ACS has about 85, so its pixels are skewed.
 
 We load with the two scales, but they can't describe the skew. Within 2.5" of the lens, positions are
 still wrong by up to about 0.12", even after the best rotation. With the single `native_scale` the
-error is about 0.17".
+error is up to about 0.18".
 
 For positions near the lens, use `registration.jacobian_arcsec_per_px`. It is the 2x2 matrix that
 turns a step of (x, y) pixels from `target_pixel` into (east, north) arcseconds, skew included. The
