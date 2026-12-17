@@ -25,6 +25,7 @@ def root(tmp_path):
         folder = tmp_path / "scripts" / instrument
         folder.mkdir(parents=True)
         shutil.copy(ms.ROOT / "scripts" / instrument / "README.md", folder / "README.md")
+    shutil.copy(ms.ROOT / "scripts" / "start_here.py", tmp_path / "scripts" / "start_here.py")
     return tmp_path
 
 
@@ -66,6 +67,27 @@ def test_duplicate_marker_block_fails(root):
 def test_missing_markers_fail_check(root):
     _edit(root / "llms.txt", ms.START + "\n", "")
     assert ms.main(["--check"], root=root) == 1
+
+
+def test_start_here_edit_fails_then_write_repairs(root):
+    path = root / "scripts" / "start_here.py"
+    before = path.read_text(encoding="utf-8")
+    _edit(path, "| failed ", "| passed ")
+    assert ms.main(["--check"], root=root) == 1
+    assert ms.main(["--write"], root=root) == 0
+    assert path.read_text(encoding="utf-8") == before
+
+
+def test_start_here_missing_markers_fail(root):
+    _edit(root / "scripts" / "start_here.py", ms.START + "\n", "")
+    assert ms.main(["--check"], root=root) == 1
+    assert ms.main(["--write"], root=root) == 1
+
+
+def test_start_here_lists_every_reduction(root):
+    text = (root / "scripts" / "start_here.py").read_text(encoding="utf-8")
+    table = text[text.index(ms.START) : text.index(ms.END)]
+    assert len([line for line in table.splitlines() if line.startswith("|")]) == len(ms.maturity()) + 2
 
 
 def test_inventory_must_match_record(monkeypatch):

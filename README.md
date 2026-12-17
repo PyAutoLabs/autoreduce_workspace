@@ -1,10 +1,11 @@
 # PyAutoReduce Workspace
 
-Example scripts for preparing telescope observations for modeling with **PyAutoLens** and **PyAutoGalaxy**. Start with an introduction to data reduction, then explore the examples for your instrument.
+Example scripts for preparing telescope observations for modeling with **PyAutoLens** and **PyAutoGalaxy**. Start with the map of the instruments, then explore the examples for yours.
 
 ## Getting Started
 
-- **[Start with the introduction](https://github.com/PyAutoLabs/autoreduce_workspace/blob/main/scripts/start_here.py)** — follow an HST imaging reduction, from archival exposures to a dataset ready for modeling.
+- **[Start with the map](https://github.com/PyAutoLabs/autoreduce_workspace/blob/main/scripts/start_here.py)** — find your telescope, see how far its reduction has been proven, and choose which data to model.
+- **[Follow a full reduction](https://github.com/PyAutoLabs/autoreduce_workspace/blob/main/scripts/hst_acs/start_here.py)** — take Hubble ACS imaging from archival exposures to a dataset ready for modeling.
 - **[Explore PyAutoReduce](https://github.com/PyAutoLabs/PyAutoReduce)** — find the library and installation information.
 - **[Read the guides](https://github.com/PyAutoLabs/autoreduce_workspace/tree/main/scripts/guides)** — learn about target settings, noise maps and the files a reduction produces.
 

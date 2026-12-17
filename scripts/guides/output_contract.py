@@ -16,7 +16,7 @@ Everything else in the folder is for code: the FITS products a lens model loads,
 `reduction.json`, the full machine record both files are made from. This guide walks the two
 files first, then each product, then the record.
 
-This is a runnable script that operates on the output of `scripts/start_here.py`, the SLACS
+This is a runnable script that operates on the output of `scripts/hst_acs/start_here.py`, the SLACS
 J0008-0004 HST/ACS reduction. It needs no network itself: if you have not run `start_here.py`
 yet, it prints a pointer and exits cleanly, and the prose still reads as documentation.
 
@@ -59,7 +59,7 @@ from autoreduce.noise.rms import MASKED_NOISE_VALUE
 """
 __Paths__
 
-We anchor to the workspace root and point at the dataset `scripts/start_here.py` produces. The
+We anchor to the workspace root and point at the dataset `scripts/hst_acs/start_here.py` produces. The
 guard below keeps this guide honest: it never fabricates products, so without the `start_here.py`
 output on disk there is nothing to inspect and we exit cleanly.
 """
@@ -72,7 +72,7 @@ out_dir = OUTPUT_ROOT / TARGET
 if not (out_dir / "reduction.json").exists():
     print(
         f"No reduction found at {out_dir}.\n"
-        "Run `python scripts/start_here.py` first (network + pyautoreduce[hst] required) — "
+        "Run `python scripts/hst_acs/start_here.py` first (network + pyautoreduce[hst] required) — "
         "it produces the SLACS J0008-0004 dataset this guide inspects.\n"
         "Exiting cleanly; the prose in this file still reads as documentation."
     )
@@ -434,6 +434,6 @@ The following locations of the workspace are good places to checkout next:
 - `scripts/alma/start_here.py`: the visibility triplet in practice.
 - `autolens_workspace/scripts/imaging/data_preparation/start_here.py`: the modeling-side statement of these same standards.
 
-This guide itself needs no network — it reads whatever `scripts/start_here.py` already produced,
+This guide itself needs no network — it reads whatever `scripts/hst_acs/start_here.py` already produced,
 and exits cleanly when that output is absent.
 """

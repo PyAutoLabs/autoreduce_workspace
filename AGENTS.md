@@ -8,8 +8,8 @@ canonical, agent-agnostic instructions for this repo.
 ## Repository Structure
 
 - `scripts/` — Runnable Python tutorial scripts, organised by instrument:
-  - `start_here.py` — the top-level overview: why reduction quality matters, the declarative
-    `TargetSpec` philosophy, a complete HST/ACS reduction of a SLACS lens, routing to every folder.
+  - `start_here.py` — the map: the status table of every instrument (generated), which product to model,
+    and how every reduction works. Runs offline; it reduces nothing.
   - `guides/` — cross-instrument guides: `output_contract.py` (the four-file + `reduction.json`
     contract), `noise_maps.py` (noise recipes + the Casertano correlated-noise factor),
     `target_spec.py` (every `TargetSpec` dial; runs offline), `fits_contract.py` (the north-up
@@ -40,7 +40,7 @@ step changes the working directory internally and requires absolute paths.
 **Almost every script needs network access and a heavy instrument stack** (MAST/KOA/ALMA archive
 downloads, drizzlepac / jwst / casatools). First runs of a target download exposures into
 `cache/` (re-used afterwards) and write products into `output/<target>/`. Both directories are
-gitignored. The exceptions that run offline are `scripts/guides/target_spec.py` and most of
+gitignored. The exceptions that run offline are `scripts/start_here.py`, `scripts/guides/target_spec.py` and most of
 `scripts/guides/noise_maps.py`. `scripts/hst_acs/start_here.py` and `scripts/hst_wfc3_ir/start_here.py`
 run their evidence sections offline and stop before the reduction when `AUTOREDUCE_OFFLINE=1` is set.
 
@@ -53,7 +53,7 @@ from autoreduce import TargetSpec, reduce_target
 The public surface is exactly these two names plus the documented helpers
 (`autoreduce.instruments`, `autoreduce.validation`, `autoreduce.noise.rms`). The canonical idiom
 — build a frozen `TargetSpec`, call `reduce_target`, read the returned provenance dict, load the
-FITS off disk — is shown in `scripts/start_here.py`; read that rather than relying on a recipe
+FITS off disk — is shown in `scripts/hst_acs/start_here.py`; read that rather than relying on a recipe
 here.
 
 ## Style Contract
@@ -72,9 +72,9 @@ Every script is a long-form narrated tutorial in the PyAuto workspace house styl
 
 ## Testing
 
-`smoke_tests.txt` is the curated smoke list. It is currently **all commented out**: every script
-needs archive network access plus a heavy dependency stack, so none run in CI smoke tests yet.
-Each commented entry cites its reason. CI also runs `config/build/check_imports.py`, which fails
+`smoke_tests.txt` is the curated smoke list. Most entries are commented out, with the reason, because
+they need archive network access plus a heavy dependency stack. CI runs the offline scripts
+(`.github/workflows/smoke_tests.yml`). CI also runs `config/build/check_imports.py`, which fails
 if any script imports `autolens`, `autogalaxy` or `autofit` (PyAutoReduce#102). `config/build/profile_smoke.yaml` carries only writable
 cache-dir defaults; `config/build/no_run.yaml` is empty apart from its conventions.
 

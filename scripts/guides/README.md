@@ -8,7 +8,7 @@ which telescope the data came from. Read them after `scripts/start_here.py`, in 
   `psf.fits`, `psf_full.fits`, `weight.fits`, `reduction.json`) in depth: headers, units, the
   masked-by-noise convention, `work/` and `keep_work`, regenerating the pair with
   `autoreduce.report`, frame products, the ALMA visibility triplet, and loading into **PyAutoLens**. Runs
-  offline on the output of `scripts/start_here.py` (clean-exits with a message if that hasn't
+  offline on the output of `scripts/hst_acs/start_here.py` (clean-exits with a message if that hasn't
   run yet).
 - `noise_maps.py` — the noise story: the per-domain recipes, the Casertano correlated-noise
   factor across pixfrac values, the blank-sky noise calibration (`noise_calibration`, k and
