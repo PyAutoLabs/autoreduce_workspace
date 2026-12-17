@@ -5,7 +5,11 @@ products (`data.fits`, `noise_map.fits`, `psf.fits`, `psf_full.fits`, `reduction
 `output/<target>/` at runtime, and downloaded exposures live in `cache/`; both directories are
 gitignored and created by the scripts.
 
-This folder holds only **per-target `TargetSpec` YAML files** that you may add for your own
+`hst_wfc3_ir/f160w_stars/` holds the star measurements behind `scripts/hst_wfc3_ir/start_here.py`: a
+table (`stars.csv`) and small image cutouts (`stars.npz`), so its evidence section needs no download.
+`tools/build_f160w_star_evidence.py` makes both files.
+
+Everything else here is a **per-target `TargetSpec` YAML file** that you may add for your own
 targets. A spec file is the declarative input of a reduction — load it with
 `TargetSpec.from_yaml(path)` and pass it to `reduce_target` (see
 `scripts/guides/target_spec.py` for every dial). An example:

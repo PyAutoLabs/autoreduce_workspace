@@ -410,9 +410,8 @@ instrument handbook and literature, and (where the instrument supports them) `ps
   (Millon et al. 2024, https://arxiv.org/abs/2402.08725) earns its keep.
 
 - `scripts/hst_wfc3_ir/` — HST WFC3/IR: no CTE correction exists, cosmic rays are already
-  rejected by up-the-ramp fitting, and the undersampled 0.128" pixels drive the dither-and-
-  drizzle strategy — including the honest rule that few-dither IR data at sub-native scales
-  needs pixfrac 1.0 or a coarser grid.
+  rejected by up-the-ramp fitting, and the 0.128" pixels are so coarse that for F160W we recommend
+  modeling the individual exposures rather than the drizzled mosaic. `start_here.py` there shows why.
 
 - `scripts/jwst_nircam/` — JWST NIRCam through the calwebb_image3 pipeline, anchored to the
   COSMOS-Web ring (Mercier et al. 2024, https://arxiv.org/abs/2309.15986). Two deltas from HST

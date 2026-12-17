@@ -4,26 +4,20 @@
 > Maturity: F160W mosaic — stars failed, lensing failed; F160W exposures — stars passed, lensing in research (see autoreduce/maturity.yaml).
 <!-- maturity:end -->
 
-HST WFC3/IR reductions — the infrared HgCdTe channel, which rewrites the CCD rules: no
-shutter, MULTIACCUM up-the-ramp readout with per-exposure cosmic-ray rejection, `_flt`
-products already in e-/s, no CTE correction at all, and 0.128"/pixel undersampling that
-makes the drizzle scale the central dial (the adapter recommends 0.065"/pixel). Shared HST
-machinery is documented in `scripts/hst_acs/`; the CCD sibling deltas are in
-`scripts/hst_wfc3_uvis/`.
+Reductions of imaging from Hubble's WFC3 infrared channel.
 
-The validation anchor is the WFC3/IR F160W snapshot of SDSS J0252+0039 — including the
-recorded zero-weight-speckle finding: pixfrac 0.8 at 0.065"/pixel on few-dither data left
-zero-weight pixels and the finite-noise guard refused to ship, establishing the IR rule
-"pixfrac -> 1.0 or a coarser scale".
+**For F160W, model the individual exposures and use the mosaic to look at.** The pixels are so coarse
+(0.128") that drizzling spoils the cores of stars, while the exposures leave them intact.
+`start_here.py` shows the evidence.
 
 Read in order:
 
-1. `start_here.py` — the IR anchor reduction end to end: detector physics, the 0.065"
-   drizzle choice, the fine-grid Casertano R (recorded; the noise map uses the measured
-   blank-sky scale), and the speckle finding.
-2. `step_by_step.py` — the `calwf3` IR calibration chain and every stage's delta, with the
-   WHT-uniformity reading on few-dither data.
-3. `exposure_stars.py` — how well the library PSF fits stars on the individual exposures of
-   three SLACS fields: the evidence behind the "stars passed" status of the F160W exposures.
+1. `start_here.py`: which product to model and why, then one reduction of the lens SDSS J0252+0039
+   that makes both. The evidence needs no download.
+2. `individual.py`: what is in each exposure's folder, and how to use it.
+3. `exposure_stars.py`: how well the STScI library PSF fits stars on the individual exposures of
+   three SLACS fields. This is the evidence behind the "stars passed" status of the F160W exposures.
+4. `step_by_step.py`: how the infrared detector works, and what each reduction stage does.
 
-All three scripts need network access (MAST + CRDS) and the `[hst]` extra (drizzlepac).
+The reductions need network access (MAST and CRDS) and the `[hst]` extra, which installs drizzlepac.
+What all the Hubble cameras share is explained in `scripts/hst_acs/`.

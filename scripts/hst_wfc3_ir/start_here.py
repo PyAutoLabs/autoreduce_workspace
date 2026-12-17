@@ -10,8 +10,8 @@ of the two products to model: the **individual exposures** or the **drizzled mos
 The reason is pixel size. An F160W pixel is 0.128" across, and the point spread function (PSF) is
 only about 1.1 pixels wide at half its peak. A star's light changes so quickly from one pixel to the
 next that combining exposures onto a new grid cannot preserve it. On the exposures, the PSF model
-fits bright stars to under 1% of their peak. On the mosaic, the same stars are missed by several
-per cent, whichever drizzle settings we tried.
+typically fits a bright star to 0.7% of its peak. On the mosaic, the same stars are missed by 2.5% to
+3.7%, depending on the drizzle settings.
 
 The evidence comes first below, and needs no download. The reduction follows.
 
@@ -88,7 +88,10 @@ print(f"Median core residual on the mosaic:    {100 * np.median(mosaic):.2f}% of
 print(f"Stars fitted better on the exposures:  {np.sum(exposures < mosaic)} of {len(exposures)}")
 
 """
-The numbers hide what the failure looks like, so here are three of those stars. Each row is one star.
+A few stars are fitted worse than this on the exposures too, up to about 5%. `exposure_stars.py` lists
+every star.
+
+The numbers hide what the failure looks like, so here is a typical star from each field.
 The residuals share one colour scale, plus and minus 10% of the star's peak.
 
 On the exposure the residual is close to blank. On the mosaic it has a pattern of neighbouring
@@ -104,18 +107,23 @@ def peak(label, kind):
     return float(np.max(cutouts[f"{label}/{kind}/data"] - cutouts[f"{label}/{kind}/residual"]))
 
 
-def mosaic_core(label):
-    """The star's mosaic core residual from the table."""
+def distance_from_typical(label):
+    """How far a star's two core residuals are from the medians, as a sum of log ratios."""
     field, ra, dec = label.split("_")
     for row in ROWS:
         if row["reduction"] == "default" and (row["field"], f"{float(row['ra']):.5f}") == (field, ra):
             if f"{float(row['dec']):.5f}" == dec:
-                return float(row["core_residual_mosaic"])
+                ratio_exposures = float(row["core_residual_exposures"]) / np.median(exposures)
+                ratio_mosaic = float(row["core_residual_mosaic"]) / np.median(mosaic)
+                return abs(np.log(ratio_exposures)) + abs(np.log(ratio_mosaic))
     raise KeyError(label)
 
 
-# The three stars nearest the median on the mosaic: typical ones, not the worst.
-typical = sorted(labels, key=lambda label: abs(mosaic_core(label) - np.median(mosaic)))[:3]
+# In each field, the star nearest the median on both products.
+typical = [
+    min((label for label in labels if label.split("_")[0] == field), key=distance_from_typical)
+    for field in sorted({label.split("_")[0] for label in labels})
+]
 
 fig, axes = plt.subplots(3, 4, figsize=(12, 9))
 for row_axes, label in zip(axes, typical):
@@ -151,26 +159,43 @@ The mosaic is more convenient than four exposures, so we tried to rescue it:
 - **A PSF built from the field's own stars** (`psf_backend="epsf"`) instead of the STScI one, in case
   the PSF was at fault rather than the drizzle.
 
-Each reduction finds its own stars, so the number of stars differs from row to row.
+Each reduction finds its own stars, so every setting is compared with the default on the stars they
+have in common.
 """
 NAMES = {
-    "default": 'default: 0.065", pixfrac 0.8',
     "pixfrac_1.0": '0.065", pixfrac 1.0',
     "scale_0.10": '0.10", pixfrac 1.0',
     "scale_0.13": '0.13", pixfrac 1.0',
-    "field_star_psf": "default, PSF from field stars",
+    "field_star_psf": "PSF from field stars",
 }
-print(f"\n{'reduction':<32} {'stars':>5} {'exposures':>10} {'mosaic':>8}")
+
+
+def mosaic_residuals(reduction):
+    """Mosaic core residual of each star in one reduction, keyed by field and position."""
+    return {
+        (row["field"], row["ra"], row["dec"]): float(row["core_residual_mosaic"])
+        for row in ROWS
+        if row["reduction"] == reduction and row["core_residual_mosaic"]
+    }
+
+
+default = mosaic_residuals("default")
+print(f"\nMedian core residual on the mosaic\n{'setting':<22} {'stars':>5} {'setting':>8} {'default':>8}")
 for reduction, name in NAMES.items():
-    values = core_residuals(reduction)
-    if not values.size:
-        print(f"{name:<32} {0:>5}   too few stars to build or test the PSF")
-        continue
-    on_exposures, on_mosaic = 100 * np.median(values, axis=1)
-    print(f"{name:<32} {values.shape[1]:>5} {on_exposures:>9.2f}% {on_mosaic:>7.2f}%")
+    tried = mosaic_residuals(reduction)
+    common = sorted(set(tried) & set(default))
+    ours = 100 * np.median([tried[star] for star in common])
+    theirs = 100 * np.median([default[star] for star in common])
+    print(f"{name:<22} {len(common):>5} {ours:>7.2f}% {theirs:>7.2f}%")
 
 """
-@@TRIED@@
+Nothing comes close to the 0.7% of the exposures. Wider drops barely help. The best is 0.13" pixels,
+about the size of the detector's own, and it still misses stars by 2.5%.
+
+The PSF from field stars reaches 3.1%, even though it was tested on the stars it was built from. So a
+better mosaic PSF is not the answer either. Don't use field stars for the exposures at all: at this
+pixel size the PSF they give is far too wide, and it typically misses the same stars by more
+than half their peak. The default STScI PSF is the one to use.
 
 Two problems that made drizzled stars worse are already fixed in the default reduction. Exposures
 that disagree by more than 0.1 pixels are aligned before they are combined. AstroDrizzle's own
@@ -192,11 +217,12 @@ One call makes both products. Every setting below is the default, except two:
 - `frame_products=True` packages each exposure for modeling. Without it you only get the mosaic.
 - `validate_exposures=True` repeats the star test above on your own data.
 
-The first run downloads the exposures and calibration files from the archive. After that it takes
-two to three minutes. Set `AUTOREDUCE_OFFLINE=1` to stop here instead.
+The first run downloads the exposures and calibration files from the archive, which can take twenty
+minutes. After that it takes a few minutes. Set `AUTOREDUCE_OFFLINE=1` to stop here instead.
 """
 if os.environ.get("AUTOREDUCE_OFFLINE") == "1":
-    raise SystemExit("AUTOREDUCE_OFFLINE=1: the evidence ran, and the reduction was skipped.")
+    print("AUTOREDUCE_OFFLINE=1: the evidence ran, and the reduction was skipped.")
+    raise SystemExit(0)
 
 spec = TargetSpec(
     name="j0252+0039_f160w",  # Output folder name under output/.
@@ -217,8 +243,8 @@ print(f"Products written to: {out_dir}")
 __Your Own Stars__
 
 `reduction.json` holds the star test for this field, and `reduction.png` draws it. When you reduce
-your own target, look here first: if the stars on your exposures are fitted to about 1%, the PSF is
-good enough to model with.
+your own target, look here first: if the stars on your exposures are typically fitted to about 1%,
+your exposures behave like ours.
 
 `pixels_per_fwhm` is the number behind all of this: how many detector pixels span the PSF. Two or
 more is well sampled. F160W has about 1.1.
@@ -278,9 +304,13 @@ def plot_products(folder, title, path):
 plot_products(frame_dir, "one exposure", out_dir / "plots" / "start_here_exposure.png")
 
 """
-An exposure keeps the orientation the telescope had, so it is loaded with `orientation="native"`.
-Its header says where the sky is. Fit the exposures together, one dataset each, with a shared lens
-model: see https://github.com/PyAutoLabs/autolens_workspace/tree/main/scripts/multi_dataset.
+Two things differ from loading a mosaic. The exposure keeps the orientation the telescope had, so it
+is loaded with `orientation="native"`. And the detector's pixels are not square on the sky, so it
+needs a pixel scale for each axis, read from the manifest. A single scale would stretch the lens by
+about 12%; `individual.py` measures this.
+
+Fit the exposures together, one dataset each, with a shared lens model: see
+https://github.com/PyAutoLabs/autolens_workspace/tree/main/scripts/multi_dataset/features/same_wavelength.
 
 Let the model shift each exposure a little. Their positions agree to a small fraction of a pixel,
 and a bright lens core is sensitive to even that. Keep the lens centre fixed while you fit the
@@ -293,14 +323,21 @@ except ImportError:
     print("PyAutoArray is not installed, so loading is skipped. Try `pip install autoarray`.")
 
 if aa is not None:
+    # Each column is the (east, north) step in arcseconds for one pixel along x, then along y.
+    step_x, step_y = np.array(entry["registration"]["jacobian_arcsec_per_px"]).T
+    pixel_scales = (float(np.hypot(*step_y)), float(np.hypot(*step_x)))
+
     dataset = aa.Imaging.from_fits(
         data_path=frame_dir / "data.fits",
         noise_map_path=frame_dir / "noise_map.fits",
         psf_path=frame_dir / "psf.fits",
-        pixel_scales=manifest["native_scale"],
+        pixel_scales=pixel_scales,  # (y, x)
         orientation="native",
     )
-    print(f"Loaded an exposure: {dataset.shape_native} pixels, {manifest['native_scale']}\" each")
+    print(
+        f"Loaded an exposure: {dataset.shape_native} pixels, "
+        f"{pixel_scales[0]:.4f}\" by {pixel_scales[1]:.4f}\" each (y, x)"
+    )
 
 """
 __The Mosaic__
@@ -325,8 +362,8 @@ if aa is not None:
 """
 __Wrap Up__
 
-For F160W, model the exposures. The PSF is too narrow for the pixels, and drizzling leaves several
-per cent of a star's peak unexplained where the exposures leave under one.
+For F160W, model the exposures. The PSF is too narrow for the pixels, and drizzling leaves about 3% of
+a star's peak unexplained where the exposures leave 0.7%.
 
 Where to go next:
 

@@ -7,7 +7,7 @@ the library's F160W star results change:
 
     python tools/build_f160w_star_evidence.py --cache <cache root> --output <empty folder>
 
-It reduces three SLACS fields five ways (about 30 minutes once the exposures are downloaded) and
+It reduces three SLACS fields five ways (30 to 50 minutes once the exposures are downloaded) and
 writes:
 
 - `stars.csv`: one row per star and reduction, with the core residual on the exposures (median over

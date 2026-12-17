@@ -153,9 +153,8 @@ for pixfrac in (1.0, 0.8):
 
 """
 R well above the s = 1 values is the cost of recovering resolution from undersampled pixels.
-It is worth paying, but only if the noise map accounts for it. (The `scripts/hst_wfc3_ir/`
-examples add the companion rule: few-dither IR data at sub-native scales needs pixfrac 1.0, or
-the coverage develops zero-weight speckles and packaging refuses to ship.)
+A mosaic needs a noise map that accounts for it. For F160W there is a better option: model the
+individual exposures, which are not resampled at all (`scripts/hst_wfc3_ir/start_here.py`).
 
 Every HST reduction records R in `reduction.json` as `drizzle.correlated_noise_factor` and
 `noise.casertano_r_reference`. In the default mode R is a reference value only; it is not
