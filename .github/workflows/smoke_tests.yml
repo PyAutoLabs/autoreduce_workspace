@@ -99,3 +99,5 @@ jobs:
             python "$s"
             echo "::endgroup::"
           done
+          # The star evidence, from committed files; stops before the reduction.
+          AUTOREDUCE_OFFLINE=1 python scripts/hst_wfc3_ir/start_here.py

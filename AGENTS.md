@@ -20,7 +20,8 @@ canonical, agent-agnostic instructions for this repo.
   - `alma/` — ALMA visibility extraction (uv-plane datasets for `Interferometer.from_fits`).
   - `surveys/` — survey cutout fetching (colour context only, never modeling data).
 - `config/` — build/CI configuration only; **PyAutoReduce** itself needs no config YAML.
-- `dataset/` — per-target `TargetSpec` YAML files only; FITS is never committed.
+- `dataset/` — per-target `TargetSpec` YAML files, plus the F160W star evidence
+  (`hst_wfc3_ir/f160w_stars/`, built by `tools/build_f160w_star_evidence.py`); FITS is never committed.
 - `output/`, `cache/` — reduction products and downloaded exposures (gitignored, created at runtime).
 
 ## Running Scripts
@@ -39,7 +40,8 @@ step changes the working directory internally and requires absolute paths.
 downloads, drizzlepac / jwst / casatools). First runs of a target download exposures into
 `cache/` (re-used afterwards) and write products into `output/<target>/`. Both directories are
 gitignored. The exceptions that run offline are `scripts/guides/target_spec.py` and most of
-`scripts/guides/noise_maps.py`.
+`scripts/guides/noise_maps.py`. `scripts/hst_wfc3_ir/start_here.py` runs its evidence section offline
+and stops before the reduction when `AUTOREDUCE_OFFLINE=1` is set.
 
 ### Standard imports
 

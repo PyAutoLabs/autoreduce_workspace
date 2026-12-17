@@ -8,11 +8,14 @@ cache/
 
 # FITS files are never committed anywhere in this repo: reduced products land
 # in output/<target>/, downloaded exposures in cache/. This deny + allow-list
-# pattern keeps dataset/ to per-target YAML spec files (and READMEs) only —
-# to ship a new non-FITS ancillary file, re-include it explicitly below.
+# pattern keeps dataset/ to per-target YAML spec files, READMEs and the small
+# evidence files re-included explicitly below.
 *.fits
 dataset/**
+!dataset/**/
 !dataset/README.md
 !dataset/**/*.yaml
+!dataset/hst_wfc3_ir/f160w_stars/stars.csv
+!dataset/hst_wfc3_ir/f160w_stars/stars.npz
 
 *.log

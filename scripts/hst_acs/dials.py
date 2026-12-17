@@ -182,8 +182,7 @@ The default SLACS J0008-0004 reduction (7 exposures, pixfrac 0.8) measures ~0.06
 uniform. If you shrink pixfrac or refine the scale and this diagnostic climbs toward the limit,
 the dials have outrun your dither set: back off pixfrac toward 1.0, coarsen the scale, or accept
 the reduction refusing to ship (the packaging stage crashes loudly on non-finite noise pixels
-rather than silently interpolating holes — see `hst_wfc3_ir/start_here.py` for a real example of
-that guard firing).
+rather than silently interpolating holes).
 
 __Final Kernel__
 
@@ -244,7 +243,7 @@ plain weighted-mean drizzle with the median/blot/driz_cr machinery switched off.
 frame is cleaned independently, the lens core's gradient never enters a frame-to-frame
 comparison. Requires the `[frames]` extra (deepCR pulls torch) and is available for `acs_wfc` and
 `wfc3_uvis` (WFC3/IR needs no CR model — its up-the-ramp readout rejects cosmic rays at
-calibration; see `hst_wfc3_ir/start_here.py`).
+calibration; see `hst_wfc3_ir/step_by_step.py`).
 
 One implementation detail is worth knowing because it is invisible when it works: AstroDrizzle's
 `resetbits` default *clears* DQ bit 4096 — the very bit the per-frame masks are written into — so
@@ -310,7 +309,7 @@ A short field guide, dial by dial, for a new galaxy-scale lens target on ACS:
   science case (e.g. point-image astrometry) that needs it; then expect to lower pixfrac and
   re-check weight uniformity.
 - **final_pixfrac** — keep 0.8. Raise to 1.0 if the weight-uniformity diagnostic climbs (few
-  dithers, IR-style speckle holes); lower toward 0.6 only with rich dither sets when you want the
+  dithers, holes in the coverage); lower toward 0.6 only with rich dither sets when you want the
   last ~8% off the R factor.
 - **final_kernel** — keep "square" unless chasing parity with a Gaussian-kernel legacy reduction.
 - **cr_method** — keep "driz_cr" for well-dithered visits; switch to "deepcr" for few-exposure
@@ -378,7 +377,8 @@ Good places to checkout next:
 - `hst_acs/individual.py` — per-exposure frame products sidestep the drizzle dials entirely
   (nothing is resampled, so R = 1 by construction).
 - `guides/noise_maps.py` — the full noise story these dials feed into.
-- `hst_wfc3_ir/start_here.py` — the pixfrac rule colliding with real few-dither IR data.
+- `hst_wfc3_ir/start_here.py` — a filter where no drizzle setting is good enough, and the
+  exposures are modeled instead.
 
 __Env__ (Developer Only)
 

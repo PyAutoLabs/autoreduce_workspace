@@ -9,22 +9,24 @@ channels and documented once in `hst_acs/step_by_step.py`; the UVIS-specific CCD
 (CTE, post-flash, `iref`) is in `hst_wfc3_uvis/step_by_step.py`. Here the focus is the parts
 of the pipeline the infrared detector rewrites: the calibration chain that turns
 non-destructive ramps into count-rate images, cosmic-ray handling split across two stages,
-and the coverage economics of few-dither data on a fine output grid.
+and what a fine output grid does to the noise.
 
-If you have not read `hst_wfc3_ir/start_here.py`, do that first — it establishes the
-detector physics, the 0.065"/pixel drizzle choice and the zero-weight-speckle finding this
-script keeps building on.
+If you have not read `hst_wfc3_ir/start_here.py`, do that first. It says which product to model
+(the individual exposures, not the mosaic) and shows the evidence. This script explains how the
+products are made.
 
 __Contents__
 
 - **Imports:** Import the required Python libraries.
 - **Paths:** Anchor every path to the workspace root, absolutely.
+- **A Different Detector:** HgCdTe, no shutter, and up-the-ramp readout.
+- **IR Gotchas:** Persistence, blobs and undersampling.
 - **Stage 1, Acquisition:** `_flt` products, `iref` references, and no CTE variant to choose.
 - **Stage 2, Calibration:** The `calwf3` IR chain — from ramps to count-rate images.
 - **Stage 3, Alignment:** Shared with ACS — cross-references only.
-- **Stage 4, Drizzle:** Why `driz_cr` is off on CR-cleaned exposures, and few-dither reality.
+- **Stage 4, Drizzle:** Why `driz_cr` is off on CR-cleaned exposures, and what few dithers mean.
 - **Stage 5, Noise:** The shared recipe on data that is already e-/s, with the fine-grid R.
-- **Stage 6, PSF and Packaging:** Shared with ACS; the 78 ke- saturation delta.
+- **Stage 6, PSF and Packaging:** The STScI library PSF, and how saturated stars are dropped.
 - **The Reduction:** Run the pipeline and produce the evidence to read.
 - **Reading the Evidence:** The WHT-uniformity reading and the per-stage provenance audit.
 - **Units and Closure:** Confirm the e-/s contract from the headers and close the noise floor.
@@ -63,6 +65,37 @@ IR = instruments.get("wfc3_ir")
 print(f"wfc3_ir adapter: native {IR.native_scale}\"/pix, recommends {IR.recommended_final_scale}\"/pix")
 
 """
+__A Different Detector__
+
+WFC3/UVIS and ACS/WFC differ in plate scales and reference files; WFC3/IR differs in physics. It
+is a HgCdTe photodiode array, not a CCD, and three consequences follow (the WFC3 Data Handbook,
+https://hst-docs.stsci.edu/wfc3dhb, is the authoritative reference):
+
+- **No shutter, MULTIACCUM readout.** The detector is read *non-destructively* many times while
+  charge accumulates, "up the ramp". Each downloaded exposure is really a fitted slope: signal per
+  second, from a whole sequence of reads.
+- **Cosmic rays are rejected per exposure.** A hit appears as a jump in a pixel's ramp, so the
+  calibration finds and excludes it within a single exposure. A CCD needs several overlapping
+  exposures to do the same.
+- **No CTE correction, no `_flc`.** No charge is transferred across the detector, so there is
+  nothing to correct. The calibrated product is the plain `_flt`, already in electrons per second.
+
+__IR Gotchas__
+
+Keep three things in mind when you judge any WFC3/IR dataset:
+
+- **Persistence:** a bright source observed earlier, even by a previous program, leaves a slowly
+  fading afterglow in the pixels it saturated. A ghost arc in your field may be someone else's star
+  from two orbits ago.
+- **Blobs:** small regions of reduced sensitivity on the channel-select mechanism appear as soft
+  dark spots. They are flagged in the DQ arrays and get no weight in the drizzle, so the mosaic has
+  a hole there if the dithers never move the target off them.
+- **Undersampling:** the native pixels are 0.128" wide and the F160W PSF is barely wider.
+  Dithering plus drizzle onto a finer grid recovers some resolution (Fruchter & Hook 2002,
+  https://ui.adsabs.harvard.edu/abs/2002PASP..114..144F), and the mosaic looks sharper for it. It
+  does not give star cores that a single PSF describes, which is why `start_here.py` recommends
+  modeling the exposures.
+
 __Stage 1, Acquisition__
 
 The acquire stage is the shared MAST machinery (`hst_acs/step_by_step.py`, Stage 1): query
@@ -112,19 +145,17 @@ that is common; all three SLACS F160W fields it was tested on needed it. See
 __Stage 4, Drizzle__
 
 The combination stage is the shared AstroDrizzle path (https://hst-docs.stsci.edu/drizzpac),
-with two IR-flavored points worth understanding:
+with two points that matter for IR:
 
 - **`driz_cr` is off by default.** The ramp fit has already rejected the cosmic rays, and on this
   undersampled detector the median-stack flagging clips the cores of bright stars. On three
   SLACS F160W fields, switching it off on aligned exposures improved 19 of 21 stars. The cost is
   a little residue the ramp fit missed: one to three small artefacts per 18" cutout, none near
   the lenses. `cr_method="driz_cr"` switches the flagging back on.
-- **Few-dither reality.** Everything about the IR drizzle is governed by how many
-  sub-pixel-distinct dither positions the program took. Deep IR programs take four or more,
-  which is what makes half-native grids work at all. Snapshots (like this anchor) take few —
-  and on a fine grid the drops must stay wide (pixfrac 1.0) or coverage develops
-  zero-weight speckle and the reduction refuses to package, the finding documented in
-  `start_here.py`.
+- **Few dithers.** A fine grid is filled by exposures that land at different sub-pixel positions.
+  This program took four, and the default settings (0.065" pixels, pixfrac 0.8) cover every pixel of
+  the cutout. With fewer exposures, check the coverage: packaging refuses a cutout with a pixel
+  that no exposure covered, and `final_pixfrac=1.0` or a coarser `final_scale` closes such gaps.
 
 __Stage 5, Noise__
 
@@ -137,15 +168,16 @@ background term from the IVM drizzle weights. Nothing in the formula changes for
 mosaic is in e-/s either way (on CCDs the drizzle's `final_units='cps'` conversion made it
 so; on IR the `_flt` arrived that way) — but the drizzle correlation changes a lot, and with it the Casertano **R**. At the
 recommended 0.065"/pixel from 0.128" native, the scale ratio s ~ 0.51 is *smaller than the
-pixfrac* (1.0), which puts the reduction on the fine-grid branch of the Casertano et al.
+pixfrac* (0.8), which puts the reduction on the fine-grid branch of the Casertano et al.
 (2000, AJ 120, 2747) formula, where correlation grows steeply as the grid refines. Compute
 both branches with the public helper:
 """
 s = IR.recommended_final_scale / IR.native_scale
+PIXFRAC = 0.8  # The TargetSpec default.
 
-print(f"scale ratio s = {s:.3f} (fine-grid branch applies, since s < pixfrac = 1.0)")
-print(f"R at s = 1.0 (native-scale CCD convention): {casertano_r(pixfrac=1.0, scale_ratio=1.0):.3f}")
-print(f"R at s = {s:.3f} (this IR reduction)        : {casertano_r(pixfrac=1.0, scale_ratio=s):.3f}")
+print(f"scale ratio s = {s:.3f} (fine-grid branch applies, since s < pixfrac = {PIXFRAC})")
+print(f"R at s = 1.0 (native-scale CCD convention): {casertano_r(pixfrac=PIXFRAC, scale_ratio=1.0):.3f}")
+print(f"R at s = {s:.3f} (this IR reduction)        : {casertano_r(pixfrac=PIXFRAC, scale_ratio=s):.3f}")
 
 """
 The delivered noise map does not multiply by R. The noise stage measures k on the mosaic's
@@ -159,26 +191,33 @@ the calibration on your own data.
 
 __Stage 6, PSF and Packaging__
 
-Both shared with ACS: the PSF tiers, star selection and `psf_star_pass` are documented in
-`hst_acs/psf.py` (with the star selection's saturation ceiling using the IR adapter's
-~78 ke- effective full well), and the packaging contract — strict cutout, masked-by-noise,
-finite-noise guard — in `guides/output_contract.py`. On IR the finite-noise guard is not a
-formality; it is the enforcement mechanism of the pixfrac rule, as `start_here.py` showed.
+The PSF is the STScI library model for F160W (`psf_backend="stdpsf"`), rendered at the lens
+position on every exposure and drizzled like the data. It is not measured from this field's stars.
+`psf_backend="epsf"` or `"starred"` builds one from field stars instead; `hst_acs/psf.py` covers
+those routes.
+
+Those routes drop saturated stars differently on IR. On ACS and UVIS, a star is dropped when its
+peak count rate comes close to the full well. On IR the ramp fit already marks saturated pixels in
+the DQ array: bit 256 for full-well saturation and bit 2048 for signal already present in the
+zeroth read. Stars that carry those bits are rejected, and no peak cut is applied.
+
+Packaging is shared with every other imaging reduction (`guides/output_contract.py`): a strict
+cutout, masked pixels carried in the noise map, and a refusal to ship non-finite noise.
 
 __The Reduction__
 
-Run the anchor reduction — the identical spec to `start_here.py`, so a warm cache makes this
-fast and the two scripts share one output folder.
+Run the same spec as `start_here.py`, so a warm cache makes this fast and the two scripts share one
+output folder.
 """
 spec = TargetSpec(
-    name="j0252+0039_f160w",           # Same name as start_here.py -> shared cache + output.
-    ra=RA,                             # Target right ascension in degrees.
-    dec=DEC,                           # Target declination in degrees.
-    instrument="wfc3_ir",              # IR adapter: _flt (e-/s), no CTE, native 0.128"/pix.
-    filter_name="F160W",               # The IR snapshot's filter.
-    final_scale=IR.recommended_final_scale,  # 0.065"/pix — half-native (see start_here.py).
-    final_pixfrac=1.0,                 # The few-dither pixfrac rule (see start_here.py).
-    cutout_shape=(215, 215),           # 14" footprint at 0.065"/pix, inside real coverage.
+    name="j0252+0039_f160w",  # Same name as start_here.py -> shared cache + output.
+    ra=RA,  # Target right ascension in degrees.
+    dec=DEC,  # Target declination in degrees.
+    instrument="wfc3_ir",  # IR adapter: _flt (e-/s), no CTE, native 0.128"/pix.
+    filter_name="F160W",
+    proposal_ids=("11202",),  # The program that took the exposures.
+    frame_products=True,  # Package each exposure for modeling.
+    validate_exposures=True,  # Fit the field's stars on the exposures and on the mosaic.
 )
 
 print(
@@ -197,7 +236,7 @@ __Reading the Evidence__
 The stages are internal to `reduce_target` (a reduction is one declared, reproducible unit),
 so the audit runs on the provenance. First the acquisition and instrument blocks — confirm
 the `_flt` product path and the exposure count; on a snapshot program expect a *small*
-number, which is the root of everything coverage-related above.
+number.
 """
 provenance = json.loads((out_dir / "reduction.json").read_text())
 
@@ -205,19 +244,14 @@ print(f"instrument block : {json.dumps(provenance['instrument'], indent=2)}")
 print(f"n_exposures      : {provenance['acquire']['n_exposures']}")
 
 """
-Now the reading this script has been building to: the **WHT-uniformity diagnostic** on a
-few-dither IR mosaic. The statistic is RMS/median of the positive drizzle weights; the STScI
-rule of thumb calls values above ~0.2 a sign the pixfrac is too small for the dither
-pattern. Interpret the recorded value on a sliding scale:
+Next, the **WHT-uniformity diagnostic**: the RMS of the positive drizzle weights divided by their
+median. STScI's rule of thumb is that a value above about 0.2 means the drops are too small for the
+dither pattern.
 
-- A well-dithered ACS program at pixfrac 0.8 measures ~0.07 — smooth, uniform coverage.
-- This IR snapshot at pixfrac 1.0 sits *higher* — few dithers genuinely deliver less uniform
-  depth, and the structured noise map reflects it honestly.
-- The same data at pixfrac 0.8 does not merely score badly: it develops outright zero-weight
-  pixels, and fails the finite-noise guard before this diagnostic even gets its say.
-
-The uniformity number, the R factor and the guard together are the full coverage story of an
-IR reduction — all three recorded, every run.
+- A well-dithered ACS program at pixfrac 0.8 measures about 0.07: smooth, uniform coverage.
+- This field measures about 0.12, higher but acceptable. Four exposures give a less even depth, and
+  the noise map shows it.
+- Raising pixfrac to 1.0 only lowers it to about 0.11.
 """
 print(f"drizzle block    : {json.dumps(provenance['drizzle'], indent=2)}")
 
@@ -234,7 +268,7 @@ from astropy.io import fits
 data = fits.getdata(out_dir / "data.fits").astype(float)
 
 print(f"noise block                  : {json.dumps(provenance['noise'], indent=2)}")
-print(f"R by hand (fine-grid branch) : {casertano_r(pixfrac=1.0, scale_ratio=s):.4f}")
+print(f"R by hand (fine-grid branch) : {casertano_r(pixfrac=PIXFRAC, scale_ratio=s):.4f}")
 print(f"empirical sky RMS (cutout)   : {empirical_background_rms(data):.5f} e-/s")
 
 """
@@ -288,15 +322,13 @@ __Wrap Up__
 You have now seen the whole IR pipeline at stage resolution: an acquisition with no CTE
 decision to make, a calibration chain that fits ramps instead of reading charge — rejecting
 cosmic rays per exposure and delivering `_flt` files already in e-/s — a drizzle stage that
-leaves cosmic rays to the ramp fit and prices fine grids in coverage, a noise stage
-whose only IR novelty is the larger fine-grid R, and the diagnostics (WHT uniformity, R, the
-finite-noise guard) that together tell you whether a few-dither IR dataset is shippable at
-your chosen dials.
+leaves cosmic rays to the ramp fit, a noise stage whose only IR novelty is the larger fine-grid R,
+and the diagnostics (WHT uniformity, R, blank-sky noise) to read on your own data.
 
 The following locations of the workspace are good places to checkout next:
 
-- `scripts/hst_wfc3_ir/start_here.py`: the anchor reduction, the drizzle-choice arithmetic
-  and the zero-weight-speckle finding in full.
+- `scripts/hst_wfc3_ir/start_here.py`: which product to model, and the evidence.
+- `scripts/hst_wfc3_ir/individual.py`: what is in each exposure's folder, and how to use it.
 - `scripts/hst_acs/step_by_step.py`: the shared stage-by-stage reference (alignment,
   drizzle, PSF, packaging) this script deltas against.
 - `scripts/hst_wfc3_uvis/step_by_step.py`: the CCD sibling — CTE, post-flash and the live

@@ -40,7 +40,9 @@ scripts/guides/fits_contract.py
 # scripts/hst_wfc3_uvis/simulator.py       # requires MAST network + drizzlepac (injection re-runs the pipeline)
 
 # --- HST WFC3/IR -----------------------------------------------------------
-# scripts/hst_wfc3_ir/start_here.py        # requires MAST network + CRDS sync + drizzlepac
+# scripts/hst_wfc3_ir/start_here.py        # the reduction requires MAST network + CRDS sync + drizzlepac; CI runs its offline evidence section with AUTOREDUCE_OFFLINE=1 (.github/workflows/smoke_tests.yml)
+# scripts/hst_wfc3_ir/individual.py        # requires MAST network + CRDS sync + drizzlepac
+# scripts/hst_wfc3_ir/exposure_stars.py    # requires MAST network + CRDS sync + drizzlepac (three reductions)
 # scripts/hst_wfc3_ir/step_by_step.py      # requires MAST network + CRDS sync + drizzlepac
 
 # --- JWST NIRCam -----------------------------------------------------------
