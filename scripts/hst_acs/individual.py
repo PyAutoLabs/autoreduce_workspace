@@ -29,9 +29,9 @@ tree, the manifest, the per-frame noise (ERR-based, no R — the whole point), t
 ray masks, the per-frame PSFs and their drop-convolution combination, and the registration
 residuals that tell you how well the frames agree about where the sky is.
 
-**Dependency note:** per-frame cosmic-ray masking uses deepCR, an optional extra — install with
-`pip install "pyautoreduce[frames]"` before running. The run itself reuses the exposure cache from
-`start_here.py`.
+**Dependency note:** per-frame cosmic-ray masking uses deepCR, an optional extra. Install it with
+`pip install "pyautoreduce[frames] @ git+https://github.com/PyAutoLabs/PyAutoReduce"` before
+running. The run itself reuses the exposure cache from `start_here.py`.
 
 __Contents__
 
@@ -192,8 +192,11 @@ science array. **No Casertano factor is applied, because nothing has been resamp
 pixel's noise is genuinely independent, so a chi^2 over these frames is exactly what its
 statistics claim, with no scalar-correction approximation anywhere.
 
-Compare the provenance: the mosaic's noise block records `correlated_noise_factor` = R > 1; the
-frame products record none, structurally. The masking policy is "masked-by-noise": any nonzero
+Compare the mosaic. Its pixels are correlated, so its noise map is scaled to match the scatter of
+blank sky: the noise block records that scale as `background_scale`. The factor R printed below is what
+the drizzle settings alone predict, and the default noise map doesn't use it. The frames need neither.
+
+The masking policy is "masked-by-noise": any nonzero
 DQ bit, deepCR cosmic-ray pixel, off-chip pixel or non-finite ERR pixel gets noise = 1e8 with the
 data zeroed, so masked pixels drop out of any likelihood without a separate mask file.
 """
@@ -447,8 +450,8 @@ if aa is not None:
 __Wrap Up__
 
 You now have both representations of the same photons: one drizzled mosaic (convenient, one
-PSF, one dataset — but correlated noise, scalar-corrected) and N native frames (uncorrelated
-noise, exact per-frame PSFs, registration shipped as information — but N datasets to model
+PSF, one dataset — but correlated noise, which one measured scale can
+only match on average) and N native frames (uncorrelated noise, exact per-frame PSFs, registration shipped as information — but N datasets to model
 jointly).
 
 For ACS, model the mosaic for now. A joint fit of the frames needs the full matrix for each one, and

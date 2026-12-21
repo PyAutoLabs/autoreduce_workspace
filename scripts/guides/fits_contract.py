@@ -297,7 +297,8 @@ __Recognising Legacy Frames__
 Datasets made before **PyAutoReduce** are not north up, and their stripped headers do not say so:
 
 - **Legacy SLACS** (F814W and similar) are `rot90(north_up, 3)` plus a roll of 1 to 3 pixels:
-  `(y, x)` north-up = `(x, -y)` legacy. To recognise one, cross-correlate it against a
+  a source at `(y, x)` in the legacy file is at `(x, -y)` in the north-up one when both are loaded
+  with `orientation="native"`, and at `(-x, -y)` when the north-up file is loaded by default. To recognise one, cross-correlate it against a
   **PyAutoReduce** reduction of the same lens at the four 90-degree rotations, allowing a small
   roll. The best match names the frame.
 - **The legacy F160W** is a free-angle affine (theta = 306.77 degrees, flipped), not a multiple
@@ -332,7 +333,8 @@ expected failures:
 
 - **Keck/NIRC2 mosaics** keep their pixels in the detector orientation (the rotator angle is
   not applied to them). Their header WCS is rotated to match, using the position angle from the
-  header rotator keywords, which is not yet checked against astrometry. `CRVAL` is placed at the
+  header rotator keywords. Eight cluster frames solved against Gaia DR3 agree with it to 0.1 degrees,
+  though its offset is uncertain for data from 2015-04-13 to the end of 2018. `CRVAL` is placed at the
   grid centre by assumption. When the position angle cannot be derived, the products carry no
   sky WCS at all. Either way the default `orientation="wcs"` load refuses them, so load them
   with an explicit `orientation="native"`. Their `reduction.json` records `conforms: false` and where the

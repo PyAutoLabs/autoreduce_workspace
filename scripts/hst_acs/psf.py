@@ -233,9 +233,9 @@ on real data:
   check the flag.
 
 Two constraints keep STARRED optional: it is GPL-licensed (the PyAuto* stack is permissive) and
-it depends on JAX — so it ships only as the extra `pip install "pyautoreduce[starred]"`, imported
-lazily. If requested and unavailable the pipeline raises loudly (`StarredUnavailableError`); it
-**never** silently falls back to Tier 1. We run it only if importable:
+it depends on JAX — so it ships only as an extra, imported lazily. Install it with
+`pip install "pyautoreduce[starred] @ git+https://github.com/PyAutoLabs/PyAutoReduce"`.
+If requested and unavailable the pipeline raises loudly (`StarredUnavailableError`); it **never** silently falls back to Tier 1. We run it only if importable:
 """
 if importlib.util.find_spec("starred") is not None:
     print("\nOptional run: psf_backend='starred' (STARRED tier 1b).\n")
@@ -248,7 +248,8 @@ if importlib.util.find_spec("starred") is not None:
 else:
     print(
         "\n[starred] the STARRED extra is not installed — skipping the tier-1b run.\n"
-        '[starred] install it with:  pip install "pyautoreduce[starred]"  (GPL + JAX).'
+        '[starred] install it with (GPL + JAX):\n'
+        '  pip install "pyautoreduce[starred] @ git+https://github.com/PyAutoLabs/PyAutoReduce"'
     )
 
 """
@@ -279,7 +280,7 @@ The literature behind tier 2:
 - **Focus-diverse ePSF libraries**: STScI's modern empirical alternative — ePSF grids indexed by
   focus, with the focus estimated from a handful of stars in the science frame itself (the
   COSMOS weak-lensing method recovered focus to <1 micron rms from few stars; Rhodes et al.
-  2007, https://arxiv.org/abs/astro-ph/0701480). For ACS/WFC: Bellini et al. 2018 (ACS ISR
+  2007, https://arxiv.org/abs/astro-ph/0702140). For ACS/WFC: Bellini et al. 2018 (ACS ISR
   2018-08) built the library, and ACS ISR 2023-06 documents the retrieval tooling
   (`acstools.focus_diverse_psfs`); STScI's maintained notebooks demonstrate it
   (https://spacetelescope.github.io/hst_notebooks/).
