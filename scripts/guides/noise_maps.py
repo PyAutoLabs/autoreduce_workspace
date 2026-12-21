@@ -92,12 +92,13 @@ Each data domain gets one recipe, chosen by what the upstream pipeline reliably 
 - **HST: construct, with a measured background scale.** AstroDrizzle emits a science mosaic
   (e-/s) and an inverse-variance (IVM) weight map W, so the pipeline constructs the RMS itself:
 
-      sigma_i = sqrt( k^2 / W_i  +  max(sci_i, 0) / t_exp )
+      sigma_i = sqrt( k^2 / W_i  +  max(sci_i - S, 0) / t_exp )
 
   The first term is the background variance encoded in the weight map, scaled by k, a single
   number measured on the mosaic's own blank sky (next sections). The second is the source's
-  Poisson noise, floored at zero so that negative sky fluctuations add nothing. Without k this
-  is the recipe of Bayer et al. (https://arxiv.org/abs/1803.05952, section 3.1).
+  Poisson noise. S is the sky level left in the mosaic after sky subtraction, the median of the same
+  blank sky, so leftover sky isn't counted as source. The term is floored at zero so that negative
+  sky fluctuations add nothing. Without k and S this is the recipe of Bayer et al. (https://arxiv.org/abs/1803.05952, section 3.1).
 
 - **Keck: construct, with the Casertano R.** The NIRC2 shift-and-add combine also emits a
   mosaic and an IVM weight, and its noise map is still R * sqrt(max(sci, 0) / t_exp + 1 / W),
@@ -226,7 +227,7 @@ calibrated to.
 print(f"noise_calibration modes: {NOISE_CALIBRATIONS}")
 
 """
-- `"empirical"` (default): `sqrt(k^2/W + max(sci,0)/t)` with k measured as above.
+- `"empirical"` (default): `sqrt(k^2/W + max(sci - S,0)/t)` with k and S measured as above.
 - `"ivm"`: k = 1 and no R, the plain weight-map noise (about 11% below `sigma_5` on ACS F814W).
   Use it when a field has too little blank sky to measure k.
 - `"ivm_times_r"`: the old `R * sqrt(max(sci,0)/t + 1/W)`, kept so existing datasets can be
