@@ -234,7 +234,7 @@ on real data:
 
 Two constraints keep STARRED optional: it is GPL-licensed (the PyAuto* stack is permissive) and
 it depends on JAX — so it ships only as an extra, imported lazily. Install it with
-`pip install "pyautoreduce[starred] @ git+https://github.com/PyAutoLabs/PyAutoReduce"`.
+`pip install "pyautoreduce[starred]"`.
 If requested and unavailable the pipeline raises loudly (`StarredUnavailableError`); it **never** silently falls back to Tier 1. We run it only if importable:
 """
 if importlib.util.find_spec("starred") is not None:
@@ -249,7 +249,7 @@ else:
     print(
         "\n[starred] the STARRED extra is not installed — skipping the tier-1b run.\n"
         '[starred] install it with (GPL + JAX):\n'
-        '  pip install "pyautoreduce[starred] @ git+https://github.com/PyAutoLabs/PyAutoReduce"'
+        '  pip install "pyautoreduce[starred]"'
     )
 
 """

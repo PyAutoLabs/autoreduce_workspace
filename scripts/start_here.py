@@ -41,12 +41,12 @@ A reduction is tested twice. **Stars** asks whether the point spread function (P
 
 The table is made from **PyAutoReduce**'s own record.
 
-Each telescope needs its own software. **PyAutoReduce** is not on PyPI yet, so install it from GitHub:
+Each telescope needs its own software. Install **PyAutoReduce** with the tools for yours:
 
-- Hubble: `pip install "pyautoreduce[hst] @ git+https://github.com/PyAutoLabs/PyAutoReduce"`.
-- Keck: the same command with `[keck]` in place of `[hst]`.
-- JWST: the same command without the brackets, and the `jwst` package, which is STScI's own pipeline.
-- ALMA: the same command without the brackets, and `pip install casatools casatasks`.
+- Hubble: `pip install "pyautoreduce[hst]"`.
+- Keck: `pip install "pyautoreduce[keck]"`.
+- JWST: `pip install pyautoreduce`, and the `jwst` package, which is STScI's own pipeline.
+- ALMA: `pip install pyautoreduce casatools casatasks`.
 
 __Which Product To Model__
 
