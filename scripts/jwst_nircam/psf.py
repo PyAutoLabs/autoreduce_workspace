@@ -232,7 +232,7 @@ for band in PSF_BANDS:
     except Exception as error:
         print(
             f"[{band}] STARRED backend unavailable or failed ({error}). Install the "
-            'optional extra to run Tier 1b (pip install "pyautoreduce[starred] @ git+https://github.com/PyAutoLabs/PyAutoReduce"); the '
+            'optional extra to run Tier 1b (pip install "pyautoreduce[starred]"); the '
             "Tier-1 reductions above are complete regardless."
         )
         break

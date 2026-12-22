@@ -165,7 +165,7 @@ print(f"photutils psf block: {json.dumps(record_epsf['psf'], indent=2)}")
 __The STARRED Backend__
 
 Now the same field through tier 1b. STARRED ships as the optional `[starred]` extra
-(`pip install "pyautoreduce[starred] @ git+https://github.com/PyAutoLabs/PyAutoReduce"`)
+(`pip install "pyautoreduce[starred]"`)
 because it pulls in JAX and is GPL-licensed; it is
 imported lazily, and if it is missing the pipeline raises rather than silently falling back —
 you asked for STARRED, you get STARRED or a loud error. The `try/except` below turns that
@@ -192,7 +192,7 @@ except StarredUnavailableError:
     record_starred = None
     print(
         "STARRED is not installed, so the tier-1b reduction is skipped. "
-        'Run `pip install "pyautoreduce[starred] @ git+https://github.com/PyAutoLabs/PyAutoReduce"` '
+        'Run `pip install "pyautoreduce[starred]"` '
         "to enable it — the "
         "photutils reduction above is complete and this script continues "
         "with it alone."

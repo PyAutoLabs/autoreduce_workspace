@@ -43,8 +43,8 @@ jobs:
       # PyAutoArray (with PyAutoNerves) loads the products in
       # scripts/guides/fits_contract.py with orientation="wcs" (R2 amended
       # 2026-12-12: the workspace may use autoarray; the library never does).
-      # Installed from source, matching branch if it exists, because the
-      # orientation import is newer than the last PyPI release.
+      # Installed from source, matching branch if it exists, so a script paired
+      # with an unmerged library change is tested against that change.
       - name: Clone PyAutoNerves + PyAutoArray (matching branch if it exists)
         run: |
           set -e
@@ -62,7 +62,6 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
 
-      # autoarray from source: orientation="wcs" is on PyAutoArray main only.
       - name: Install autoreduce + plotting deps + autoarray
         run: |
           pip install --upgrade pip setuptools wheel
